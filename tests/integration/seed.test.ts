@@ -1,0 +1,57 @@
+import { eq } from "drizzle-orm";
+import { beforeAll, describe, expect, it } from "vitest";
+import { getDb } from "@/db/client";
+import { partnerKeys, users } from "@/db/schema";
+import { SEED_ACCOUNTS, SEED_PARTNER_KEY, seed } from "@/db/seed";
+import { resetDatabase } from "@/db/reset";
+import { sha256Hex } from "@/lib/hash";
+import { verifyPassword } from "@/server/auth/password";
+import { truncateAll } from "./helpers";
+
+describe("seed", () => {
+  beforeAll(async () => {
+    await truncateAll();
+  });
+
+  it("seed roda duas vezes sem duplicar", async () => {
+    await seed();
+    await seed();
+    const db = getDb();
+    const all = await db.select().from(users);
+    expect(all).toHaveLength(3);
+    for (const account of SEED_ACCOUNTS) {
+      const rows = all.filter((u) => u.email === account.email);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.role).toBe(account.role);
+      expect(rows[0]!.name).toBe(account.name);
+    }
+    const keys = await db.select().from(partnerKeys);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]!.keyHash).toBe(sha256Hex(SEED_PARTNER_KEY.key));
+  });
+
+  it("seed reaplica a senha documentada", async () => {
+    const db = getDb();
+    await db.update(users).set({ passwordHash: "x", role: "participant" }).where(eq(users.email, SEED_ACCOUNTS[0]!.email));
+    await seed();
+    for (const account of SEED_ACCOUNTS) {
+      const [row] = await db.select().from(users).where(eq(users.email, account.email));
+      expect(row!.role).toBe(account.role);
+      expect(await verifyPassword(account.password, row!.passwordHash)).toBe(true);
+    }
+  });
+
+  it("db:reset limpa as tabelas e semeia de novo", async () => {
+    const db = getDb();
+    await db.insert(users).values({
+      id: "usr_extraextraextra1",
+      name: "Extra",
+      email: "extra@example.com",
+      passwordHash: "x",
+      role: "participant",
+    });
+    await resetDatabase();
+    const all = await db.select().from(users);
+    expect(all.map((u) => u.email).sort()).toEqual(SEED_ACCOUNTS.map((a) => a.email).sort());
+  });
+});

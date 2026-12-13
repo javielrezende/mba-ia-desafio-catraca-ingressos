@@ -96,8 +96,9 @@ acabar ou o circuit-breaker disparar. O veredito é do `evaluator`, nunca do
 implementador.
 
 **Quando o planejamento precisa estar commitado antes de executar** depende da porta
-de entrada. Nenhuma skill do pipeline commita na branch padrão; o planejamento chega lá
-por commit ou PR/MR seu.
+de entrada. Nenhuma skill do pipeline commita na branch padrão; neste projeto o
+planejamento chega lá **só por PR** (numa branch `docs/<assunto>`), nunca por commit
+direto na `main` — ver **Convenções**.
 
 - **Uma feature (`/implement-and-evaluate F03`) — nada precisa ser
   commitado antes.** O próprio orquestrador commita o trio (`spec.md`, `plan.md`,
@@ -178,10 +179,21 @@ Outras variáveis de ambiente que o ambiente efêmero precisa sobrescrever:
 
 <!-- Só o que um recém-chegado erraria. Nada que já esteja óbvio no código. -->
 
--
+- **Nunca commitar na `main`.** Toda execução que gera commit acontece numa branch própria,
+  criada a partir da `main` atualizada (`git checkout main && git pull` antes), e chega à
+  `main` só por PR mergeado pelo usuário. Antes de qualquer `git commit`, confira
+  `git branch --show-current`: se for `main`, crie a branch primeiro. Vale para código,
+  documentos de planejamento (PRD, trio, `PLANO.md`), `CLAUDE.md` e `.claude/`.
+  - Planejamento e documentação: `docs/<assunto>` (ex.: `docs/prd`, `docs/spec-wave-4`).
+  - Feature: `feat/<pasta da feature>` (ex.: `feat/F01-fundacao-e-contas`) — o
+    `implement-and-evaluate` cria essa branch sozinho quando é invocado a partir da `main`,
+    antes do primeiro commit, e o `implement-and-evaluate-tmux` cria uma por worktree.
+  - Correção avulsa: `fix/<assunto>`.
+  - Não mergear PR por conta própria: abrir o PR e deixar o merge para o usuário.
 
 ## O que não fazer
 
+- Não commitar na `main` (ver **Convenções**): sempre numa branch, integrada por PR.
 - Não commitar documento com `[NEEDS INPUT]` ou `TBD` em aberto sem sinalizar
   as pendências na descrição do commit ou do PR.
 - Não editar à mão `eval-report-*.md` nem `orchestration-*.md`: são histórico de

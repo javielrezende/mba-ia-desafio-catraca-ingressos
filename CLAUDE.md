@@ -128,12 +128,30 @@ Em qualquer das duas portas de entrada:
 <!-- Substitua pelo que vale no seu caso. É isso que faz o spec-writer gerar
      um plano coerente em vez de um plano genérico. -->
 
-- Linguagem:
-- Framework web:
-- Banco / ORM:
-- Testes:
-- Comando de teste:
-- Comando de lint:
+- Linguagem: TypeScript (strict), Node.js LTS. No host só existe Node; todo o resto roda
+  em container (Docker Compose).
+- Framework web: Next.js (App Router), um monolito: telas server-rendered da vitrine, da área
+  do participante e da área do organizador, e route handlers para a API de parceiros
+  (contrato fixo em `docs/PRD.md`, `Fixed External Interface`).
+- Banco / ORM: PostgreSQL 16 (container) + Drizzle ORM; migrations versionadas com
+  `drizzle-kit`, aplicadas na subida.
+- Lotação sob concorrência (R07): `UPDATE` condicional atômico numa instrução só, sem lock
+  explícito — ex.: `UPDATE events SET reserved = reserved + 1 WHERE id = $1 AND reserved + 1
+  <= capacity RETURNING ...`. Nenhuma linha retornada = esgotado ("Ingressos esgotados" na
+  vitrine; 409 `{"error":"sold_out"}` na API). Nunca "ler, conferir e gravar" em passos
+  separados.
+- Gateway simulado (R06, R08, R11): a compra grava o pagamento `pending` e responde na hora;
+  um worker no próprio processo do app (iniciado pelo `instrumentation.ts` do Next.js) faz
+  polling da fila no banco e resolve cada pagamento quando o atraso sorteado vence, conforme
+  o final do cartão. O atraso padrão é o do brief (2–5 s / 30–40 s); `GATEWAY_DELAY_SCALE`
+  só o encurta em testes. Resolver um pagamento é um `UPDATE ... WHERE status = 'pending'`,
+  então uma resposta que chega depois do cancelamento não altera nada (R11).
+- Testes: Vitest (unidade e integração contra o Postgres do container) e Playwright (E2E
+  pelo navegador).
+- Comando de teste: `npm test` (Vitest); `npm run test:e2e` (Playwright, com o produto no ar).
+- Comando de lint: `npm run lint` (ESLint) e `npm run typecheck` (`tsc --noEmit`).
+- Comando de gates: `npm run gates` — lint + typecheck + `npm test` + build; precisa passar
+  na `main`.
 
 ## Ambiente de avaliação
 
@@ -144,16 +162,29 @@ Em qualquer das duas portas de entrada:
      Quando nada responde, ele ABORTA e aponta para cá. Cada linha preenchida
      aqui é uma camada de adivinhação que ele não precisa fazer. -->
 
-- Instalar dependências:
-- Criar banco efêmero:
-- Rodar migrations:
-- Semear dados (o mecanismo de seed/factory que o projeto usa):
-- Subir os serviços (**parametrizado por porta** — veja abaixo):
-- Health-check de cada serviço (URL ou sinal de prontidão):
-- Derrubar os serviços:
-- Resetar o estado entre um item e outro:
-- Onde ficam as fixtures:
-- Ferramenta de automação de navegador (obrigatória para itens `UI-*` e `E2E-*`):
+> Estes comandos são o **alvo** que a F01 (Fundação e contas) implementa. Até a F01 ser
+> mergeada, eles ainda não existem no repositório. Se a F01 mudar algum nome, atualize
+> esta seção no mesmo PR.
+
+- Instalar dependências: `npm ci` (no host, só para gates e testes; a subida não depende dele).
+- Criar banco efêmero: `COMPOSE_PROJECT_NAME=<nome único> npm run up` — cada nome de projeto
+  Compose ganha seu próprio container e volume de Postgres.
+- Rodar migrations: automático na subida (`npm run db:migrate` dentro do container do app,
+  antes do `next start`); manual: `npm run db:migrate`.
+- Semear dados: automático na subida (`npm run db:seed`, idempotente: upsert por e-mail e
+  pela chave de parceiro). Cria o organizador A, o organizador B, um participante e a chave
+  de parceiro; as credenciais ficam no README e no `AGENTS.md`.
+- Subir os serviços: `npm run up` = `docker compose up -d --build --wait` (Postgres + app;
+  migrations e seed rodam antes de o app ficar saudável). Funciona a partir de um clone
+  limpo, sem `npm ci` antes.
+- Health-check: `GET http://localhost:$APP_PORT/api/health` → 200 (o `--wait` já espera o
+  healthcheck de cada serviço); Postgres: `pg_isready` no healthcheck do Compose.
+- Derrubar os serviços: `npm run down` = `docker compose down -v --remove-orphans`. Depois
+  dele, nenhuma porta do produto responde e `docker ps` não mostra container do projeto.
+- Resetar o estado entre um item e outro: `npm run db:reset` (trunca as tabelas e roda a
+  seed de novo) ou derrubar e subir de novo.
+- Onde ficam as fixtures: `src/db/seed.ts` (seed) e `tests/fixtures/` (dados de teste).
+- Ferramenta de automação de navegador: Playwright (`npx playwright`, Chromium).
 
 **Portas: declare a variável, não o número.** O evaluator e o design-review alocam
 uma porta livre por serviço a cada execução e a injetam no ambiente efêmero — é o que
@@ -165,7 +196,8 @@ Liste aqui a variável de cada serviço, não um valor fixo:
 
 | Serviço | Variável / flag que define a porta | Como o serviço é levantado |
 |---|---|---|
-|  |  |  |
+| app (Next.js + worker do gateway) | `APP_PORT` (porta no host; padrão 3000) | `npm run up` (serviço `app` do Compose) |
+| postgres | `DB_PORT` (porta no host; padrão 5432) | `npm run up` (serviço `db` do Compose) |
 
 Se algum serviço tiver porta cravada e não puder ser parametrizado, diga aqui — a
 execução registra um soft-fail, usa a porta padrão e avisa que execuções paralelas
@@ -173,7 +205,14 @@ daquele serviço vão colidir.
 
 Outras variáveis de ambiente que o ambiente efêmero precisa sobrescrever:
 
--
+- `COMPOSE_PROJECT_NAME` — isola containers e volumes de execuções paralelas (padrão
+  `catraca`). Sem ele, duas worktrees derrubariam o banco uma da outra.
+- `DATABASE_URL` — usada pelos testes e comandos rodados no host; aponta para
+  `localhost:$DB_PORT`.
+- `GATEWAY_DELAY_SCALE` — multiplica os atrasos do gateway simulado (padrão `1`, fiel ao
+  brief). **O evaluator não sobrescreve**: os critérios cobram os tempos reais do brief.
+  Só os testes automatizados usam valores menores.
+- Nenhuma chave de pagamento real existe ou é necessária: o modo padrão é o gateway simulado.
 
 ## Convenções
 
@@ -190,6 +229,16 @@ Outras variáveis de ambiente que o ambiente efêmero precisa sobrescrever:
     antes do primeiro commit, e o `implement-and-evaluate-tmux` cria uma por worktree.
   - Correção avulsa: `fix/<assunto>`.
   - Não mergear PR por conta própria: abrir o PR e deixar o merge para o usuário.
+- **Todo trabalho novo parte da `main` atualizada.** Ao começar uma issue, uma wave, uma
+  feature, um trio de spec ou qualquer outra frente nova, rode antes
+  `git checkout main && git pull` e só então crie a branch (ou as worktrees) a partir dela.
+  Nunca comece trabalho novo a partir da branch em que a sessão estiver parada (ex.: uma
+  branch `docs/*` ou `feat/*` já mergeada). Vale também para a wave paralela: as worktrees
+  saem da `main` recém-atualizada.
+  - Exceção: quando o trabalho depende de algo que ainda não chegou à `main` (ex.: correção
+    sobre uma branch com PR aberto, ou uma feature que precisa de outra ainda não mergeada),
+    parta da branch específica — e diga explicitamente de qual branch partiu e por quê,
+    na mensagem ao usuário e na descrição do PR.
 
 ## O que não fazer
 

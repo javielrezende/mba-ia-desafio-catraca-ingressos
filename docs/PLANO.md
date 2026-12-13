@@ -46,8 +46,8 @@ Checklist do desafio, do brief ao produto entregue. Legenda: `[x]` feito · `[ ]
   - [x] R01–R13 citadas (tabela `Source Rule Coverage` sem lacuna)
   - [x] API de parceiros literal em `Fixed External Interface`; mensagens de check-in e
         "Ingressos esgotados" byte a byte
-- [ ] **→ PRÓXIMO:** revisar o PRD contra a seção **Especificação** do enunciado e levá-lo à
-      `main` por PR (Fase 2.5)
+- [x] Revisar o PRD contra a seção **Especificação** do enunciado e levá-lo à `main` por PR
+      (Fase 2.5)
 - [x] Corte final em features:
   - F01 Fundação e contas: harness (subir/derrubar/gates), seed, `AGENTS.md`, contas, papéis (R13)
   - F02 Eventos do organizador: criar/editar/publicar/**cancelar**, página de gestão, isolamento (R01–R04, R11, R13)
@@ -74,20 +74,24 @@ Este `PLANO.md` é o seu checklist: as skills **não leem** este arquivo. Elas l
 
 ## Fase 2.5 — Levar o PRD para a main
 
-- [ ] Branch `docs/prd` com `docs/PRD.md`, `docs/prd_progress.json`, `docs/enunciado.md`,
-      `docs/PLANO.md` e `CLAUDE.md` → PR → **você mergeia** → `git checkout main && git pull`
+- [x] Branch `docs/prd` com `docs/PRD.md`, `docs/prd_progress.json`, `docs/enunciado.md`,
+      `docs/PLANO.md` e `CLAUDE.md` → PR → **você mergeia** → `git checkout main && git pull` (PR #1, merge `0fbb855`)
 
 ## Fase 3 — Stack e harness documentados
 
-- [ ] Decidir a stack (só Node no host; o resto em container) e o mecanismo de R07
+- [x] Decidir a stack (só Node no host; o resto em container) e o mecanismo de R07
       (ex.: decremento atômico condicional ou lock na linha do evento)
-- [ ] Decidir o gateway simulado: resposta assíncrona, atraso configurável por variável
+      → Next.js + TypeScript, Postgres 16 + Drizzle, Vitest + Playwright; R07 por `UPDATE`
+      condicional atômico
+- [x] Decidir o gateway simulado: resposta assíncrona, atraso configurável por variável
       só nos testes, modo padrão fiel ao brief (2–5 s / 30–40 s)
-- [ ] Preencher no `CLAUDE.md`: `Stack deste projeto` e `Ambiente de avaliação` (com as
+      → fila no banco + worker no processo do app; `GATEWAY_DELAY_SCALE` só nos testes
+- [x] Preencher no `CLAUDE.md`: `Stack deste projeto` e `Ambiente de avaliação` (com as
       variáveis de porta de cada serviço)
-- [ ] Ajustar `permissions.allow` do `.claude/settings.json` à stack (incluir `tmux`, os
+- [x] Ajustar `permissions.allow` do `.claude/settings.json` à stack (incluir `tmux`, os
       comandos de subir/derrubar/gates)
-- [ ] Branch `docs/stack` → PR → merge → `git pull`
+- [ ] **→ PRÓXIMO:** Branch `docs/stack` → PR → merge → `git pull`; depois, Fase 4 W1:
+      `/spec-writer F01`
 
 ## Fases 4 e 5 — Spec e implementação, wave por wave
 

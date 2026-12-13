@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import { getDb } from "@/db/client";
 import { sessions, users, type PublicUser } from "@/db/schema";
@@ -70,7 +70,7 @@ export async function requireUser(nextPath = "/"): Promise<PublicUser> {
 
 export async function requireOrganizer(nextPath = "/organizador"): Promise<PublicUser> {
   const user = await requireUser(nextPath);
-  if (user.role !== "organizer") redirect("/acesso-negado");
+  if (user.role !== "organizer") forbidden();
   return user;
 }
 

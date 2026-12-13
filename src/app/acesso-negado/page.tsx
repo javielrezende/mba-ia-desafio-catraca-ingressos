@@ -1,14 +1,10 @@
-import Link from "next/link";
+import { forbidden } from "next/navigation";
 
 export const metadata = { title: "Acesso negado · Catraca" };
+export const dynamic = "force-dynamic";
 
-export default function AccessDeniedPage() {
-  return (
-    <section className="card">
-      <h1>Acesso restrito a organizadores.</h1>
-      <p>
-        <Link href="/">Voltar para a vitrine</Link>
-      </p>
-    </section>
-  );
+// O proxy reescreve para cá o participante que abre a área de organizador; a página
+// responde 403 e renderiza `src/app/forbidden.tsx` ("Acesso restrito a organizadores.").
+export default function AccessDeniedPage(): never {
+  forbidden();
 }

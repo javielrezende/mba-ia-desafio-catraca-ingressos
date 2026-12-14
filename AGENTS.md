@@ -202,6 +202,19 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
   `startsAt` por `formatIsoOffset` (`src/lib/datetime.ts`). A compra chama `purchaseTicket` com
   `channel: "api"`. A coluna `tickets.checked_in_at` (migration `0003`) é lida como `checkedIn`;
   quem a grava é a F05.
+- **Painel do evento (F07):** seção "Painel" da página de gestão (`/organizador/eventos/<id>`, só
+  o organizador dono, qualquer status do evento). `getEventPanel(organizerId, eventId)` em
+  `src/server/panel/panel.ts` lê os seis números numa **única instrução SQL** (`events LEFT JOIN
+  tickets` com `COUNT(*) FILTER`/`SUM(...) FILTER` por status, filtrada também pelo dono; `null`
+  fora do dono). Definições: **Confirmados** = ingressos `confirmed` (dos dois canais, com ou sem
+  check-in); **Pendentes** = `pending`; **Check-ins** = `confirmed` com `checked_in_at` preenchido
+  (estornado deixa de contar); **Vagas disponíveis** = `max(0, lotação − Confirmados − Pendentes)`,
+  zero em evento cancelado e a lotação em rascunho (`panelAvailableSeats`, regra própria do painel;
+  o `availableSeats()` da vitrine/API não muda); **Receita** = soma de `tickets.price_cents` (valor
+  pago em cada compra, nunca o preço atual) dos `confirmed`, em `formatBRL`; **Estornados** =
+  `refunded`. Recusados e cancelados não têm número nem somam. Atualiza ao recarregar a página.
+  Componente em `src/components/event-panel.tsx`, com `data-testid` `panel-confirmed`,
+  `panel-pending`, `panel-checkins`, `panel-available`, `panel-revenue`, `panel-refunded`.
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código
@@ -231,7 +244,8 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
 | Skills, hooks e referências do pipeline | `.claude/skills/`, `.claude/hooks/`, `.claude/references/` |
 | Schema, migrations e seed | `src/db/schema.ts`, `src/db/migrations/`, `src/db/seed.ts` |
 | Guardas de acesso | `src/proxy.ts` |
-| Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão e check-in; `?cancelar=1` abre a confirmação) |
+| Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão, check-in e painel; `?cancelar=1` abre a confirmação) |
+| Painel do evento | `src/server/panel/panel.ts` (consulta agregada), `src/components/event-panel.tsx` (apresentação) |
 | Check-in | `src/server/checkin/checkin.ts` (serviço), `src/server/checkin/actions.ts` (server action), `src/app/organizador/eventos/[id]/check-in-form.tsx` (formulário) |
 | Vitrine e compra | `/` (vitrine), `/eventos/<id>` (página pública e compra; 404 fora de venda), `/meus-ingressos` (ingressos da vitrine do participante; `?compra=<id>` mostra o aviso de compra registrada) |
 | Ingressos, gateway e worker | `src/server/tickets/`, `src/server/storefront/storefront.ts`, `src/server/gateway/`, `src/instrumentation.ts` |

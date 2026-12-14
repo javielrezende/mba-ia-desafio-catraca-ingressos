@@ -130,7 +130,7 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
 |---|---|
 | `/organizador` | Lista dos próprios eventos (nome, data, status) e o botão "Novo evento" |
 | `/organizador/eventos/novo` | Criação; todo evento nasce como rascunho |
-| `/organizador/eventos/<id>` | Gestão: resumo, edição, publicar (rascunho), cancelar com confirmação (publicado) e check-in |
+| `/organizador/eventos/<id>` | Gestão: resumo, edição, publicar (rascunho), cancelar com confirmação (publicado), check-in e painel |
 
 ## Check-in
 
@@ -149,6 +149,23 @@ minúsculas e com espaços nas pontas. A mensagem exibida é a da primeira situa
 Depois de cada envio o campo fica vazio e com o foco, pronto para o próximo código. Só o
 organizador dono faz check-in; vale para ingressos da vitrine e dos parceiros. A seed devolve os
 ingressos de exemplo sem check-in a cada execução.
+
+## Painel do evento
+
+Na página de gestão do evento, a seção "Painel" mostra seis números, só para o organizador dono e em
+qualquer status do evento. Vendas da vitrine e da API de parceiros contam igual. Para ver números
+novos, recarregue a página.
+
+| Número | Definição |
+|---|---|
+| Confirmados | Ingressos confirmados, com ou sem check-in |
+| Pendentes | Ingressos aguardando a resposta do pagamento |
+| Check-ins | Ingressos confirmados que já passaram pelo check-in ("Entrada liberada") |
+| Vagas disponíveis | Lotação − confirmados − pendentes (nunca negativa); 0 em evento cancelado; em rascunho, a lotação |
+| Receita | Soma do valor pago em cada compra dos ingressos confirmados (não o preço atual do evento), ex.: "R$ 350,00" |
+| Estornados | Ingressos estornados pelo cancelamento do evento |
+
+Ingressos recusados e cancelados não aparecem em nenhum número e nunca somam na Receita.
 
 ## Mapa dos artefatos
 

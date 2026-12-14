@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EventForm } from "@/components/event-form";
+import { EventPanel } from "@/components/event-panel";
 import { EventStatus } from "@/components/event-status";
 import { formatDateTime, toLocalInputValue } from "@/lib/datetime";
 import { centsToInputValue, formatBRL } from "@/lib/money";
 import { requireOrganizer } from "@/server/auth/session";
 import { getEventForOrganizer } from "@/server/events/events";
+import { getEventPanel } from "@/server/panel/panel";
 import { CheckInForm } from "./check-in-form";
 import { CancelEventLink, ConfirmCancelForm, PublishEventForm } from "./event-actions";
 
@@ -23,6 +25,9 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
   const organizer = await requireOrganizer(managePath);
   const event = await getEventForOrganizer(organizer.id, id);
   if (!event) notFound();
+  // Painel (F07): lido só depois da checagem de dono; a consulta também filtra pelo dono (BR-09).
+  const panel = await getEventPanel(organizer.id, event.id);
+  if (!panel) notFound();
 
   const query = await searchParams;
   const confirming = event.status === "published" && query.cancelar === "1";
@@ -103,8 +108,8 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
         <CheckInForm eventId={event.id} />
       </section>
 
-      {/* Região reservada: painel (F07). */}
-      <section id="painel" aria-label="Painel" />
+      {/* Painel (F07): em qualquer status do evento (BR-10). */}
+      <EventPanel panel={panel} />
     </article>
   );
 }

@@ -241,6 +241,7 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
 | Relatórios de avaliação | `docs/F<NN>-<nome>/eval-report-<ts>.md` (+ `eval-screenshots-<ts>/`) |
 | Relatórios de design | `docs/F<NN>-<nome>/design-report-<ts>.md` (+ `design-screenshots-<ts>/`) |
 | Journal de orquestração | `docs/F<NN>-<nome>/orchestration-<ts>.md` |
+| Relatório de aceite (Fluxo do avaliador ponta a ponta) | `docs/aceite/relatorio-aceite-<data>.md` |
 | Skills, hooks e referências do pipeline | `.claude/skills/`, `.claude/hooks/`, `.claude/references/` |
 | Schema, migrations e seed | `src/db/schema.ts`, `src/db/migrations/`, `src/db/seed.ts` |
 | Guardas de acesso | `src/proxy.ts` |

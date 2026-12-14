@@ -177,6 +177,7 @@ Ingressos recusados e cancelados não aparecem em nenhum número e nunca somam n
 | Spec, plano e contrato por feature | `docs/F<NN>-<nome>/spec.md`, `plan.md`, `contract.md` |
 | Relatórios de avaliação | `docs/F<NN>-<nome>/eval-report-<ts>.md` (o mais recente é o veredito vigente; o caminho dele está no `report_path` do `prd_progress.json`) |
 | Journals de orquestração | `docs/F<NN>-<nome>/orchestration-<ts>.md` (ciclos de implementação, avaliação e correção de cada execução) |
+| Relatório de aceite | [`docs/aceite/relatorio-aceite-2026-12-14.md`](docs/aceite/relatorio-aceite-2026-12-14.md) (Fluxo do avaliador, passos 1 a 18, de ponta a ponta na `main`) |
 | Instruções para agentes | `AGENTS.md` (porta de entrada) e `CLAUDE.md` |
 | Código | `src/` (páginas em `src/app`, domínio em `src/server`, banco em `src/db`) |
 | Testes | `tests/unit`, `tests/integration`, `tests/e2e` |

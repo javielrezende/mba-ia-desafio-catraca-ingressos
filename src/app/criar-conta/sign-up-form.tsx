@@ -6,7 +6,7 @@ import { signUpAction, type SignUpState } from "@/server/auth/actions";
 
 const initialState: SignUpState = { values: { name: "", email: "" }, errors: {} };
 
-export function SignUpForm() {
+export function SignUpForm({ next = "" }: { next?: string }) {
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
   const { values, errors } = state;
   // A key força o React a reaplicar os valores preservados depois de cada envio.
@@ -14,6 +14,7 @@ export function SignUpForm() {
 
   return (
     <form action={formAction} className="form" noValidate key={formKey}>
+      <input type="hidden" name="next" value={next} />
       <div className="field">
         <label htmlFor="signup-name">Nome</label>
         <input

@@ -174,3 +174,28 @@ export function parseEventInput(
   }
   return { ok: false, errors };
 }
+
+export const TICKET_MESSAGES = {
+  cardInvalid: "Informe um número de cartão com 16 dígitos.",
+  soldOut: "Ingressos esgotados",
+  notOnSale: "Este evento não está mais à venda.",
+  participantsOnly: "Compras são feitas por contas de participante.",
+  purchased: "Compra registrada. Recarregue a página para ver o status do pagamento.",
+  genericError: "Não foi possível concluir a compra. Tente de novo.",
+  eventNotFound: "Evento não encontrado.",
+  noEventsOnSale: "Nenhum evento à venda no momento.",
+  noTickets: "Você ainda não tem ingressos.",
+} as const;
+
+/**
+ * Valida o número do cartão (A-06): espaços são removidos e o resto precisa ter exatamente 16
+ * dígitos. Só o final (4 últimos dígitos) é usado adiante.
+ */
+export function parseCardNumber(
+  raw: unknown,
+): { ok: true; digits: string; last4: string } | { ok: false; error: string } {
+  if (typeof raw !== "string") return { ok: false, error: TICKET_MESSAGES.cardInvalid };
+  const digits = raw.replace(/ /g, "");
+  if (!/^\d{16}$/.test(digits)) return { ok: false, error: TICKET_MESSAGES.cardInvalid };
+  return { ok: true, digits, last4: digits.slice(12) };
+}

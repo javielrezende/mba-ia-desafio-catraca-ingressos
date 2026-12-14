@@ -66,3 +66,47 @@ export async function createEvent(page: Page, data: EventData) {
 export function unique(name: string) {
   return `${name} ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 }
+
+/** Cria e publica um evento pela interface (organizador já logado); devolve o id do evento. */
+export async function createPublishedEvent(page: Page, data: EventData): Promise<string> {
+  await createEvent(page, data);
+  const id = page.url().split("/").pop()!;
+  await page.getByRole("button", { name: "Publicar" }).click();
+  await expect(page.getByRole("region", { name: "Resumo" })).toContainText("Publicado");
+  return id;
+}
+
+/** Compra pela página do evento (participante já logado). Não espera o resultado. */
+export async function buyTicket(page: Page, eventId: string, card: string) {
+  await page.goto(`/eventos/${eventId}`);
+  await page.getByLabel("Número do cartão").fill(card);
+  await page.getByRole("button", { name: "Comprar ingresso" }).click();
+}
+
+/** Cria uma conta de participante pela interface; devolve o e-mail usado. */
+export async function signUpParticipant(page: Page, next?: string): Promise<string> {
+  const email = uniqueEmail("participante");
+  await page.goto(next ? `/criar-conta?next=${encodeURIComponent(next)}` : "/criar-conta");
+  await page.getByLabel("Nome").fill("Participante Teste");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill("senha-segura");
+  await page.getByRole("button", { name: "Criar conta" }).click();
+  await expect(header(page).getByRole("link", { name: "Meus ingressos" })).toBeVisible();
+  return email;
+}
+
+/** Card de um evento na vitrine. */
+export function showcaseCard(page: Page, name: string) {
+  return page.getByTestId("event-card").filter({ hasText: name });
+}
+
+/** Linha de "Meus ingressos" de um evento. */
+export function ticketRow(page: Page, name: string) {
+  return page.getByTestId("ticket-row").filter({ hasText: name });
+}
+
+/** Entra e espera a sessão estar ativa (o cabeçalho mostra "Sair"). */
+export async function signInAndWait(page: Page, email: string, password: string) {
+  await signIn(page, email, password);
+  await expect(header(page).getByRole("button", { name: "Sair" })).toBeVisible();
+}

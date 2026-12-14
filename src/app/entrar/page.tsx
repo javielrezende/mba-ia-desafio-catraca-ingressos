@@ -17,7 +17,8 @@ export default async function SignInPage({
       <h1>Entrar</h1>
       <SignInForm next={next ?? ""} />
       <p className="muted">
-        Ainda não tem conta? <Link href="/criar-conta">Criar conta</Link>
+        Ainda não tem conta?{" "}
+        <Link href={next ? `/criar-conta?next=${encodeURIComponent(next)}` : "/criar-conta"}>Criar conta</Link>
       </p>
     </section>
   );

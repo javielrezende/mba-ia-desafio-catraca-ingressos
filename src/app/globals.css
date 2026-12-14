@@ -316,3 +316,131 @@ h2 {
   outline: 3px solid #f2b705;
   outline-offset: 2px;
 }
+
+/* F03 — vitrine, página do evento e "Meus ingressos" */
+.showcase {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.event-card__title {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.event-card__title a {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.event-card__title a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.event-card__facts {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.event-card__facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.event-card__facts dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.event-card__facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.event-card__seats {
+  margin: 0;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.event-card .button,
+.event-card .sold-out {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.sold-out {
+  margin: 0;
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  background: #fdecea;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.event-page > .card {
+  margin-bottom: 16px;
+}
+
+.notice--info {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--fg);
+  margin: 0;
+}
+
+.notice-gap {
+  margin-bottom: 16px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.ticket-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.status--ticket-pending {
+  color: #8a5a00;
+}
+
+.status--ticket-confirmed {
+  color: var(--accent);
+}
+
+.status--ticket-declined,
+.status--ticket-cancelled {
+  color: var(--danger);
+}
+
+.status--ticket-refunded {
+  color: #5f6368;
+}
+
+.event-card__title a:focus-visible,
+.event-page a:focus-visible,
+.table-wrap a:focus-visible {
+  outline: 3px solid #f2b705;
+  outline-offset: 2px;
+}

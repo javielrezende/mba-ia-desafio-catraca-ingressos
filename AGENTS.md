@@ -57,7 +57,39 @@ devolve cada evento ao estado abaixo. Definidos em `SEED_EVENTS` (`src/db/seed.t
 | `evt-a-publicado` | `evt_seedapublicado` | A | Show da Ana | Bar do Centro | +30 dias, 21:00 | 2 | 0 | R$ 100,00 | Publicado |
 | `evt-a-cancelado` | `evt_seedacancelado` | A | Festa Suspensa | Clube da Esquina | +45 dias, 22:00 | 5 | 0 | R$ 30,00 | Cancelado |
 | `evt-a-ocupado` | `evt_seedaocupado` | A | Meetup Lotado | Coworking Central | +20 dias, 19:00 | 3 | 2 | R$ 20,00 | Publicado |
+| `evt-a-esgotado` | `evt_seedaesgotado` | A | Sessão Esgotada | Cine Pequeno | +25 dias, 20:00 | 1 | 1 | R$ 40,00 | Publicado |
 | `evt-b-publicado` | `evt_seedbpublicado` | B | Workshop do Bruno | Sala Dois | +40 dias, 10:00 | 10 | 0 | R$ 50,00 | Publicado |
+
+### Ingressos da seed
+
+As vagas ocupadas dos eventos de exemplo correspondem a ingressos reais, definidos em
+`SEED_TICKETS` (`src/db/seed.ts`): canal de parceiros (`api`), comprador
+`comprador.seed@catraca.local`, status `confirmed`. Rodar a seed (subida, `npm run db:seed` ou
+`npm run db:reset`) remove qualquer outro ingresso dos eventos de exemplo e devolve estes ao estado
+declarado; eventos criados pela interface não são tocados.
+
+| Id | Evento | Código | Valor pago |
+|---|---|---|---|
+| `tkt_seedmeetup1` | `evt-a-ocupado` | `SEEDMTA2` | R$ 20,00 |
+| `tkt_seedmeetup2` | `evt-a-ocupado` | `SEEDMTB3` | R$ 20,00 |
+| `tkt_seedesgotado1` | `evt-a-esgotado` | `SEEDESG4` | R$ 40,00 |
+
+### Gateway simulado (cartões de teste)
+
+O resultado depende do final do número do cartão (16 dígitos; espaços são aceitos). Nenhuma chave
+de pagamento existe nem é lida. O atraso é sorteado na compra e multiplicado por
+`GATEWAY_DELAY_SCALE` (padrão `1`, os tempos do brief; só testes automatizados reduzem).
+
+| Cartão | Resultado | Atraso |
+|---|---|---|
+| `4000000000000001` | confirmado | 2–4,5 s |
+| `4000000000000002` | recusado | 2–4,5 s |
+| `4000000000000003` | confirmado | 30–39,5 s |
+| `4000000000000004` | recusado | 30–39,5 s |
+| qualquer outro final | recusado | 2–4,5 s |
+
+A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrumentation.ts` →
+`src/server/gateway/worker.ts`, polling a cada 200 ms).
 
 ## Regras do projeto
 
@@ -91,6 +123,12 @@ devolve cada evento ao estado abaixo. Definidos em `SEED_EVENTS` (`src/db/seed.t
   reserved`. Toda leitura e escrita da área de organizador é escopada pelo dono
   (`src/server/events/events.ts`); não-dono e id inexistente recebem 404 "Evento não encontrado.".
   Editar, publicar e cancelar são `UPDATE`s condicionais únicos (dono + estado no `WHERE`).
+- **Ingressos (F03):** tabela `tickets` (`pending` → `confirmed` | `declined`; `cancelled` e
+  `refunded` ficam para a F06). A compra é o serviço `purchaseTicket` de
+  `src/server/tickets/tickets.ts`, usado pela vitrine e pela API de parceiros (F04): valida o
+  cartão, reserva a vaga com o `UPDATE` condicional atômico (que devolve o preço vigente, gravado
+  como valor pago) e insere o ingresso `pending` na mesma transação. `events.reserved` = ingressos
+  `pending` + `confirmed`. Vagas disponíveis: `availableSeats` de `src/lib/seats.ts`.
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código
@@ -121,6 +159,8 @@ devolve cada evento ao estado abaixo. Definidos em `SEED_EVENTS` (`src/db/seed.t
 | Schema, migrations e seed | `src/db/schema.ts`, `src/db/migrations/`, `src/db/seed.ts` |
 | Guardas de acesso | `src/proxy.ts` |
 | Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão; `?cancelar=1` abre a confirmação) |
+| Vitrine e compra | `/` (vitrine), `/eventos/<id>` (página pública e compra; 404 fora de venda), `/meus-ingressos` (ingressos da vitrine do participante; `?compra=<id>` mostra o aviso de compra registrada) |
+| Ingressos, gateway e worker | `src/server/tickets/`, `src/server/storefront/storefront.ts`, `src/server/gateway/`, `src/instrumentation.ts` |
 | Eventos: domínio e server actions | `src/server/events/events.ts`, `src/server/events/actions.ts` |
 | Dinheiro e data (pt-BR) | `src/lib/money.ts` (`formatBRL`, `parseBRLToCents`), `src/lib/datetime.ts` (`formatDateTime`, `parseLocalDateTime`) |
 | Testes | `tests/unit/`, `tests/integration/`, `tests/e2e/`; fixtures em `tests/fixtures/` |

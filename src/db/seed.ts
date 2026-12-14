@@ -1,12 +1,20 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sql } from "drizzle-orm";
+import { and, inArray, notInArray, sql } from "drizzle-orm";
 import { daysFromNowAt } from "../lib/datetime";
 import { sha256Hex } from "../lib/hash";
 import { newId } from "../lib/ids";
 import { hashPassword } from "../server/auth/password";
 import { closeDb, getDb, type Db } from "./client";
-import { events, partnerKeys, users, type EventStatus, type Role } from "./schema";
+import {
+  events,
+  partnerKeys,
+  tickets,
+  users,
+  type EventStatus,
+  type Role,
+  type TicketStatus,
+} from "./schema";
 
 export const SEED_ACCOUNTS: ReadonlyArray<{
   handle: string;
@@ -59,7 +67,6 @@ export const SEED_EVENTS: ReadonlyArray<{
   capacity: number;
   priceCents: number;
   status: EventStatus;
-  reserved: number;
 }> = [
   {
     handle: "evt-a-rascunho",
@@ -72,7 +79,6 @@ export const SEED_EVENTS: ReadonlyArray<{
     capacity: 2,
     priceCents: 10000,
     status: "draft",
-    reserved: 0,
   },
   {
     handle: "evt-a-publicado",
@@ -85,7 +91,6 @@ export const SEED_EVENTS: ReadonlyArray<{
     capacity: 2,
     priceCents: 10000,
     status: "published",
-    reserved: 0,
   },
   {
     handle: "evt-a-cancelado",
@@ -98,7 +103,6 @@ export const SEED_EVENTS: ReadonlyArray<{
     capacity: 5,
     priceCents: 3000,
     status: "cancelled",
-    reserved: 0,
   },
   {
     handle: "evt-a-ocupado",
@@ -111,7 +115,18 @@ export const SEED_EVENTS: ReadonlyArray<{
     capacity: 3,
     priceCents: 2000,
     status: "published",
-    reserved: 2,
+  },
+  {
+    handle: "evt-a-esgotado",
+    id: "evt_seedaesgotado",
+    owner: "org-a",
+    name: "Sessão Esgotada",
+    venue: "Cine Pequeno",
+    daysFromNow: 25,
+    hour: 20,
+    capacity: 1,
+    priceCents: 4000,
+    status: "published",
   },
   {
     handle: "evt-b-publicado",
@@ -124,13 +139,39 @@ export const SEED_EVENTS: ReadonlyArray<{
     capacity: 10,
     priceCents: 5000,
     status: "published",
-    reserved: 0,
   },
 ];
 
+export const SEED_BUYER_EMAIL = "comprador.seed@catraca.local";
+
 /**
- * Seed idempotente: upsert das contas por e-mail, da chave de parceiro pelo hash e dos eventos de
- * exemplo pelo id (que voltam ao estado declarado em `SEED_EVENTS`).
+ * Ingressos dos eventos de exemplo (A-03): vendidos pelo canal de parceiros, confirmados. São eles
+ * que respondem pelas vagas ocupadas (`reserved`) de cada evento de exemplo.
+ */
+export const SEED_TICKETS: ReadonlyArray<{
+  id: string;
+  eventId: string;
+  code: string;
+  status: TicketStatus;
+  priceCents: number;
+  cardLast4: string;
+}> = [
+  { id: "tkt_seedmeetup1", eventId: "evt_seedaocupado", code: "SEEDMTA2", status: "confirmed", priceCents: 2000, cardLast4: "0001" },
+  { id: "tkt_seedmeetup2", eventId: "evt_seedaocupado", code: "SEEDMTB3", status: "confirmed", priceCents: 2000, cardLast4: "0001" },
+  { id: "tkt_seedesgotado1", eventId: "evt_seedaesgotado", code: "SEEDESG4", status: "confirmed", priceCents: 4000, cardLast4: "0001" },
+];
+
+/** Vagas ocupadas de um evento de exemplo = ingressos declarados pendentes ou confirmados. */
+export function seedReserved(eventId: string): number {
+  return SEED_TICKETS.filter(
+    (t) => t.eventId === eventId && (t.status === "pending" || t.status === "confirmed"),
+  ).length;
+}
+
+/**
+ * Seed idempotente: upsert das contas por e-mail, da chave de parceiro pelo hash, dos eventos de
+ * exemplo pelo id (que voltam ao estado declarado em `SEED_EVENTS`) e dos ingressos de exemplo
+ * (os ingressos não declarados dos eventos de exemplo são removidos, A-11).
  */
 export async function seed(db: Db = getDb(), now: Date = new Date()): Promise<void> {
   const accountIds = new Map<string, string>();
@@ -177,7 +218,7 @@ export async function seed(db: Db = getDb(), now: Date = new Date()): Promise<vo
       venue: event.venue,
       startsAt: daysFromNowAt(event.daysFromNow, event.hour, 0, now),
       capacity: event.capacity,
-      reserved: event.reserved,
+      reserved: seedReserved(event.id),
       priceCents: event.priceCents,
       status: event.status,
       publishedAt: event.status === "draft" ? null : now,
@@ -187,6 +228,32 @@ export async function seed(db: Db = getDb(), now: Date = new Date()): Promise<vo
     const { id: _id, ...updatable } = values;
     void _id;
     await db.insert(events).values(values).onConflictDoUpdate({ target: events.id, set: updatable });
+  }
+
+  const seedEventIds = SEED_EVENTS.map((e) => e.id);
+  const seedTicketIds = SEED_TICKETS.map((t) => t.id);
+  await db
+    .delete(tickets)
+    .where(and(inArray(tickets.eventId, seedEventIds), notInArray(tickets.id, seedTicketIds)));
+  for (const ticket of SEED_TICKETS) {
+    const values = {
+      id: ticket.id,
+      code: ticket.code,
+      eventId: ticket.eventId,
+      channel: "api" as const,
+      buyerUserId: null,
+      buyerEmail: SEED_BUYER_EMAIL,
+      status: ticket.status,
+      priceCents: ticket.priceCents,
+      cardLast4: ticket.cardLast4,
+      gatewayOutcome: "approve" as const,
+      gatewayDueAt: now,
+      purchasedAt: now,
+      resolvedAt: ticket.status === "pending" ? null : now,
+    };
+    const { id: _id, ...updatable } = values;
+    void _id;
+    await db.insert(tickets).values(values).onConflictDoUpdate({ target: tickets.id, set: updatable });
   }
 }
 

@@ -6,6 +6,7 @@ import { formatDateTime, toLocalInputValue } from "@/lib/datetime";
 import { centsToInputValue, formatBRL } from "@/lib/money";
 import { requireOrganizer } from "@/server/auth/session";
 import { getEventForOrganizer } from "@/server/events/events";
+import { CheckInForm } from "./check-in-form";
 import { CancelEventLink, ConfirmCancelForm, PublishEventForm } from "./event-actions";
 
 export const dynamic = "force-dynamic";
@@ -96,8 +97,13 @@ export default async function ManageEventPage({ params, searchParams }: PageProp
         </>
       )}
 
-      {/* Regiões reservadas: check-in (F05) e painel (F07). */}
-      <section id="check-in" aria-label="Check-in" />
+      {/* Check-in (F05): disponível em qualquer status do evento (BR-01, BR-09). */}
+      <section id="check-in" className="card form-card" aria-labelledby="checkin-title">
+        <h2 id="checkin-title">Check-in</h2>
+        <CheckInForm eventId={event.id} />
+      </section>
+
+      {/* Região reservada: painel (F07). */}
       <section id="painel" aria-label="Painel" />
     </article>
   );

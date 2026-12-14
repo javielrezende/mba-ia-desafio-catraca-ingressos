@@ -250,6 +250,8 @@ export async function seed(db: Db = getDb(), now: Date = new Date()): Promise<vo
       gatewayDueAt: now,
       purchasedAt: now,
       resolvedAt: ticket.status === "pending" ? null : now,
+      // Os ingressos de exemplo voltam sem check-in a cada execução da seed (F05, A-09).
+      checkedInAt: null,
     };
     const { id: _id, ...updatable } = values;
     void _id;

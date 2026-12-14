@@ -444,3 +444,52 @@ h2 {
   outline: 3px solid #f2b705;
   outline-offset: 2px;
 }
+
+/* F05 — check-in na página de gestão */
+.checkin {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.checkin__row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkin__row input {
+  flex: 1 1 200px;
+  font-size: 1.125rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.checkin__result:empty {
+  padding: 0;
+}
+
+.checkin__result {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.checkin__result--ok {
+  border: 2px solid var(--accent);
+  background: #e6f4ee;
+  color: var(--accent);
+}
+
+.checkin__result--alert {
+  border: 2px solid var(--danger);
+  background: #fdecea;
+  color: var(--danger);
+}
+
+.checkin__code {
+  margin: 0;
+  font-size: 0.875rem;
+}

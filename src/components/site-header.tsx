@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { signOutAction } from "@/server/auth/actions";
 import { getCurrentUser } from "@/server/auth/session";
 
 export async function SiteHeader() {
@@ -24,7 +23,7 @@ export async function SiteHeader() {
                   Meus ingressos
                 </Link>
               )}
-              <form action={signOutAction}>
+              <form action="/sair" method="post">
                 <button type="submit" className="button button--ghost">
                   Sair
                 </button>

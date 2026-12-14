@@ -201,6 +201,31 @@ export function parseCardNumber(
 }
 
 /**
+ * Mensagens do check-in (F05). As cinco de R10 são copiadas byte a byte do brief; `codeRequired`
+ * é o pedido de código vazio (fora da lista de R10).
+ */
+export const CHECKIN_MESSAGES = {
+  invalidTicket: "Ingresso inválido para este evento",
+  eventCancelled: "Evento cancelado",
+  notConfirmed: "Ingresso não confirmado",
+  alreadyUsed: "Ingresso já utilizado",
+  admitted: "Entrada liberada",
+  codeRequired: "Informe o código do ingresso.",
+} as const;
+
+/** Tamanho máximo aceito na entrada do código; acima disso o código é tratado como inexistente. */
+export const MAX_TICKET_CODE_INPUT = 64;
+
+/** Normaliza o código digitado na portaria: trim + maiúsculas. Vazio → pedido de código. */
+export function normalizeTicketCode(
+  raw: unknown,
+): { ok: true; code: string } | { ok: false; error: string } {
+  const code = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+  if (code === "") return { ok: false, error: CHECKIN_MESSAGES.codeRequired };
+  return { ok: true, code };
+}
+
+/**
  * Corpo da compra pela API de parceiros (BR-05 da F04): `buyerEmail` string que, após trim e
  * minúsculas, é um e-mail válido de até 254 caracteres; `cardNumber` string com exatamente 16
  * dígitos (sem espaços). Campos extras são ignorados.

@@ -8,7 +8,6 @@ import { getDummyHash, verifyPassword } from "./password";
 import {
   SESSION_COOKIE,
   createSession,
-  deleteSession,
   sessionCookieOptions,
 } from "./session";
 import { EmailInUseError, createParticipant, findUserByEmail } from "./users";
@@ -86,12 +85,4 @@ export async function signInAction(_prev: SignInState, formData: FormData): Prom
 
   await startSession(user.id);
   redirect(next ?? (user.role === "organizer" ? "/organizador" : "/"));
-}
-
-export async function signOutAction(): Promise<void> {
-  const store = await cookies();
-  const token = store.get(SESSION_COOKIE)?.value;
-  if (token) await deleteSession(token);
-  store.delete(SESSION_COOKIE);
-  redirect("/");
 }

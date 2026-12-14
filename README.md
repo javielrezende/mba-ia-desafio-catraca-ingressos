@@ -130,7 +130,25 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
 |---|---|
 | `/organizador` | Lista dos próprios eventos (nome, data, status) e o botão "Novo evento" |
 | `/organizador/eventos/novo` | Criação; todo evento nasce como rascunho |
-| `/organizador/eventos/<id>` | Gestão: resumo, edição, publicar (rascunho) e cancelar com confirmação (publicado) |
+| `/organizador/eventos/<id>` | Gestão: resumo, edição, publicar (rascunho), cancelar com confirmação (publicado) e check-in |
+
+## Check-in
+
+Na página de gestão do evento, a seção "Check-in" tem o campo "Código do ingresso" e o botão "Fazer
+check-in" (disponível em qualquer status do evento, inclusive cancelado). O código é aceito em
+minúsculas e com espaços nas pontas. A mensagem exibida é a da primeira situação verdadeira:
+
+| Situação | Mensagem |
+|---|---|
+| Não há ingresso com esse código neste evento | Ingresso inválido para este evento |
+| O evento está cancelado | Evento cancelado |
+| O ingresso não está confirmado (pendente, recusado…) | Ingresso não confirmado |
+| O ingresso já passou pelo check-in | Ingresso já utilizado |
+| Senão | Entrada liberada |
+
+Depois de cada envio o campo fica vazio e com o foco, pronto para o próximo código. Só o
+organizador dono faz check-in; vale para ingressos da vitrine e dos parceiros. A seed devolve os
+ingressos de exemplo sem check-in a cada execução.
 
 ## Mapa dos artefatos
 
@@ -174,6 +192,13 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
   worker no processo do app aplica a resposta quando ela vence, só sobre ingressos ainda
   `pending`. Só o final do cartão é guardado.
 - **Código do ingresso:** 8 caracteres sem `0`, `O`, `1` e `I`, únicos no banco.
+- **Check-in:** o momento do check-in fica no próprio ingresso (`tickets.checked_in_at`; nulo = sem
+  check-in) e o status do ingresso não muda. "Entrada liberada" é decidida e gravada num único
+  `UPDATE` condicional (dono, evento publicado, ingresso do evento, confirmado e sem check-in), então
+  duas leituras simultâneas do mesmo código liberam uma entrada só e um evento cancelado nunca deixa
+  entrar. Recusas não gravam nada; uma leitura posterior escolhe a mensagem na ordem acima.
+- **Sair:** o botão "Sair" do cabeçalho envia um POST para `/sair`, fora da área protegida; a guarda
+  da área de organizador responde 403 a qualquer envio de participante.
 - **Cancelamento do evento e ingressos:** ao confirmar o cancelamento, na mesma operação, todo
   ingresso confirmado passa a "estornado" e todo pendente passa a "cancelado", de qualquer canal de
   venda (vitrine ou parceiros); ingressos recusados continuam "recusados" e as vagas ocupadas vão a
@@ -184,4 +209,4 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
   atômica, mesmo gateway simulado); o corpo é validado antes de qualquer leitura do evento, e os
   erros seguem a precedência chave → corpo → evento → vaga. `startsAt` sai com o offset do fuso do
   app, como no exemplo do contrato fixo.
-- Demais decisões (check-in) são registradas pelas features que as implementam.
+- Demais decisões são registradas pelas features que as implementam.

@@ -123,12 +123,23 @@ A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrume
   reserved`. Toda leitura e escrita da área de organizador é escopada pelo dono
   (`src/server/events/events.ts`); não-dono e id inexistente recebem 404 "Evento não encontrado.".
   Editar, publicar e cancelar são `UPDATE`s condicionais únicos (dono + estado no `WHERE`).
-- **Ingressos (F03):** tabela `tickets` (`pending` → `confirmed` | `declined`; `cancelled` e
-  `refunded` ficam para a F06). A compra é o serviço `purchaseTicket` de
+- **Ingressos (F03, F06):** tabela `tickets` (`pending` → `confirmed` | `declined` pelo worker;
+  `pending` → `cancelled` e `confirmed` → `refunded` pelo cancelamento do evento; `declined`,
+  `cancelled` e `refunded` são terminais). A compra é o serviço `purchaseTicket` de
   `src/server/tickets/tickets.ts`, usado pela vitrine e pela API de parceiros (F04): valida o
   cartão, reserva a vaga com o `UPDATE` condicional atômico (que devolve o preço vigente, gravado
   como valor pago) e insere o ingresso `pending` na mesma transação. `events.reserved` = ingressos
   `pending` + `confirmed`. Vagas disponíveis: `availableSeats` de `src/lib/seats.ts`.
+- **Cancelamento e ingressos (F06):** `cancelEvent` roda numa transação: o `UPDATE` condicional do
+  evento (que também zera `reserved`) e, só se ele devolver linha, a passagem dos ingressos
+  (`settleEventTickets` de `src/server/tickets/cancellation.ts`) — **uma instrução só**:
+  `UPDATE tickets SET status = CASE WHEN status = 'confirmed' THEN 'refunded' ELSE 'cancelled' END
+  WHERE event_id = $1 AND status IN ('pending','confirmed')`, para os dois canais; `declined` fica
+  como está. Nunca separe em duas instruções (abriria janela de corrida com o worker). O ciclo do
+  worker roda depois o varredor `settleCancelledEvents`, que aplica a mesma passagem a resíduos de
+  eventos já cancelados. **Toda escrita em `tickets` é condicionada ao status de origem no `WHERE`**
+  e, quando também mexe em `events`, trava a linha do evento antes da do ingresso (ordem de locks
+  `events` → `tickets`, a mesma da compra, do cancelamento, da recusa do worker e do varredor).
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código

@@ -1,5 +1,9 @@
 # CLAUDE.md — mba-ia-desafio-catraca-ingressos
 
+> **Leia primeiro o [`AGENTS.md`](AGENTS.md)**, que é a porta de entrada do projeto: comandos de
+> subir, derrubar e gates, regras do projeto e mapa dos artefatos. Este arquivo complementa o
+> `AGENTS.md` com o que é específico do Claude Code e do pipeline agêntico.
+
 ## Pipeline agêntico
 
 Este projeto usa o pipeline agêntico derivado do plugin **ia-package**: PRD →
@@ -185,6 +189,9 @@ Em qualquer das duas portas de entrada:
   seed de novo) ou derrubar e subir de novo.
 - Onde ficam as fixtures: `src/db/seed.ts` (seed) e `tests/fixtures/` (dados de teste).
 - Ferramenta de automação de navegador: Playwright (`npx playwright`, Chromium).
+  `npm run test:e2e` roda os testes dentro da imagem oficial `mcr.microsoft.com/playwright`
+  (o host não precisa das bibliotecas do Chromium); `npm run test:e2e:local` roda direto no host,
+  quando ele tem o Chromium do Playwright instalado.
 
 **Portas: declare a variável, não o número.** O evaluator e o design-review alocam
 uma porta livre por serviço a cada execução e a injetam no ambiente efêmero — é o que

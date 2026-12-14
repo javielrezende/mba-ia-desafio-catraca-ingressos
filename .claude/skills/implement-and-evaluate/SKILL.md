@@ -1,6 +1,6 @@
 ---
 name: implement-and-evaluate
-description: Orquestra `implement-feature` + `evaluator` + `fix-runner` num loop de verificação e retry. Garante a branch de trabalho da feature antes do primeiro commit, quando a execução começa na branch padrão. Roda o implementador uma vez e depois alterna o evaluator (veredito canônico) com o fix-runner (passada corretiva) até o contrato ser honrado, o retry budget se esgotar ou o circuit-breaker disparar. Persiste um journal por execução documentando cada ciclo e apontando para os eval-reports. Com o override `with design review`, roda também a skill `design-review` entre o veredito limpo e o PR, corrigindo achados de UI pelo `fix-runner` Mode C. No sucesso, commita os artefatos de avaliação, integra a branch padrão, faz push e abre o PR.
+description: Orquestra `implement-feature` + `evaluator` + `fix-runner` num loop de verificação e retry. Garante a branch de trabalho da feature antes do primeiro commit, quando a execução começa na branch padrão. Roda o implementador uma vez e depois alterna o evaluator (veredito canônico) com o fix-runner (passada corretiva) até o contrato ser honrado, o retry budget se esgotar ou o circuit-breaker disparar. Persiste um journal por execução documentando cada ciclo e apontando para os eval-reports. Com o override `with design review`, roda também a skill `design-review` entre o veredito limpo e o PR, corrigindo achados de UI pelo `fix-runner` Mode C. No sucesso, commita os artefatos de avaliação, integra a branch padrão, faz push, abre o PR e, sem problema de integração, mergeia o PR na branch padrão. Todo achado (desvios do spec, soft-fails, notas do evaluator) fica descrito no PR e no journal, sem bloquear a entrega.
 ---
 
 # Implement and Evaluate
@@ -17,7 +17,7 @@ Com o override `with design review`, uma quarta skill entra no fluxo — **`desi
 
 As skills são do projeto (`.claude/skills/`) e são invocadas pelo nome simples: `implement-feature`, `evaluator`, `fix-runner`, `design-review`.
 
-Somente leitura sobre o projeto, exceto pelo arquivo de journal, pelo lockfile, pela entrada da target feature no `prd_progress.json`, pela criação da branch de trabalho no Step 2.5 e pelos commits dos Steps 7 e 8 descritos abaixo. Nunca modifica código, contratos, specs ou plans. Push e abertura de PR acontecem APENAS no Step 7 (fluxo de criação do PR), e só quando o loop chegou a `success` e a branch atual não é a branch padrão do projeto. Os commits do orquestrador são: os commits de artefatos de avaliação (Steps 7.2 e 7.6), o merge commit quando o único arquivo em conflito era o `prd_progress.json` (Step 7.4) e o commit dos artefatos restantes no Step 8.4, que só acontece quando o fluxo do PR já fez o commit do Step 7.2 e parou antes do Step 7.6.
+Somente leitura sobre o projeto, exceto pelo arquivo de journal, pelo lockfile, pela entrada da target feature no `prd_progress.json`, pela criação da branch de trabalho no Step 2.5 e pelos commits dos Steps 7 e 8 descritos abaixo. Nunca modifica código, contratos, specs ou plans. Push, abertura e merge do PR acontecem APENAS no Step 7 (fluxo de criação do PR; o merge automático é o Step 7.10), e só quando o loop chegou a `success` e a branch atual não é a branch padrão do projeto. Os commits do orquestrador são: os commits de artefatos de avaliação (Steps 7.2 e 7.6), o merge commit quando o único arquivo em conflito era o `prd_progress.json` (Step 7.4) e o commit dos artefatos restantes no Step 8.4, que só acontece quando o fluxo do PR já fez o commit do Step 7.2 e parou antes do Step 7.6.
 
 ## INPUT
 
@@ -28,7 +28,7 @@ Free-form. Mesma resolução do `implement-feature` e do `evaluator`. Formatos a
 - Arquivo dentro da pasta da feature (`docs/F03-video-upload/contract.md`).
 - Nome da feature em kebab-case ou fuzzy (`video upload`, `Video Upload`).
 
-Overrides opcionais em linguagem natural, em qualquer lugar do input. Nove são interpretados pelo orquestrador; o resto é repassado ao `implement-feature` no ciclo 0.
+Overrides opcionais em linguagem natural, em qualquer lugar do input. Dez são interpretados pelo orquestrador; o resto é repassado ao `implement-feature` no ciclo 0.
 
 | Override | Efeito |
 |---|---|
@@ -41,6 +41,7 @@ Overrides opcionais em linguagem natural, em qualquer lugar do input. Nove são 
 | `max <N> design passes` | Budget do loop de design do Step 6.5 (default 2). Só tem efeito junto de `with design review`. |
 | `progress-path=<path>` | Path para o `prd_progress.json` do projeto. Repassado a toda invocação de sub-skill, para que as três (`implement-feature`, `evaluator`, `fix-runner`) gravem no mesmo arquivo. Se omitido, cada sub-skill descobre o arquivo de forma independente. Veja **PROGRESS TRACKING**. |
 | `no branch` | Pula o **Step 2.5**: a execução fica na branch atual, seja ela qual for — inclusive a branch padrão do projeto. Para quem quer rodar deliberadamente onde está. Rodando na branch padrão com este override, o Step 7.1 cancela a criação do PR/MR como sempre fez. |
+| `no merge` | Pula o **Step 7.10**: o PR/MR é aberto (ou atualizado) e fica aberto para o merge humano. |
 
 Qualquer outra coisa reconhecida no input original é repassada literalmente ao prompt de invocação do `implement-feature` no ciclo 0 (ex.: `pause between phases`, `skip lint`, `stub OpenAI`, `only phases 1 and 2`). O orquestrador NÃO repassa overrides ao evaluator (exceto `keep env`, conforme acima) nem ao fix-runner — os dois rodam com seus defaults, para que o veredito e a passada corretiva fiquem reproduzíveis.
 
@@ -53,7 +54,7 @@ Se a resolução falhar:
 
 Dois artefatos por execução:
 
-1. **Journal persistido** em `<feature-folder>/orchestration-<ts>.md`. Irmão do `contract.md` e dos arquivos `eval-report-*.md`. Formato fixado por `references/journal-template.md`. Não fica no gitignore. Registra o loop inteiro: a invocação de cada ciclo, o status retornado, o path do eval-report, os IDs de itens failed/passed/blocked/manual, os deltas em relação ao ciclo anterior e o veredito final.
+1. **Journal persistido** em `<feature-folder>/orchestration-<ts>.md`. Irmão do `contract.md` e dos arquivos `eval-report-*.md`. Formato fixado por `references/journal-template.md`. Não fica no gitignore. Registra o loop inteiro: a invocação de cada ciclo, o status retornado, o path do eval-report, os IDs de itens failed/passed/blocked/manual, os deltas em relação ao ciclo anterior, o veredito final e a seção `## Findings` com todo achado da execução (veja **FINDINGS**).
 2. **Chat report (compacto)** no final:
    - Status final (`success` | `manual-pending` | `stuck` | `exhausted` | `aborted` | `pr-blocked`).
    - Uma linha por ciclo (ciclo, quem rodou, status, contagens fail/pass/blocked, path do eval-report).
@@ -71,7 +72,7 @@ Nenhum código é escrito pelo orquestrador. As três skills delegadas produzem 
 
 Faça o parsing do input como free-form. Identifique a referência da feature e aplique a extração de overrides descrita em **INPUT**:
 
-- Reconheça os nove overrides de nível de orquestrador; registre o efeito de cada um.
+- Reconheça os dez overrides de nível de orquestrador; registre o efeito de cada um.
 - Remova-os da string de input.
 - O que sobrar vira o **`tail`**, acrescentado literalmente à invocação do `implement-feature` no ciclo 0.
 
@@ -235,6 +236,7 @@ Quando a skill terminar, devolva APENAS um bloco JSON cercado por ``` seguindo e
     "undetermined": <int>,
     "total": <int>
   },
+  "notes": ["<cada soft-fail, observação ou insight defensivo registrado no eval-report, uma linha cada; [] quando não houver>", ...],
   "abort_reason": "<texto ou null>"
 }
 
@@ -419,7 +421,7 @@ Sub-decisões:
 
 Disparado exclusivamente quando o Step 6 calculou `success`. Objetivo: abrir um pull request / merge request da branch atual da feature para a branch padrão do projeto, com os artefatos de avaliação versionados e a feature integrada ao estado mais recente da branch padrão.
 
-**7.0 — Resolver o forge.** Resolva o forge do projeto (`github` | `gitlab`) e faça a pré-checagem do CLI conforme `.claude/references/forge.md` (seções 1 e 2) — esse arquivo é canônico para as seis operações de forge deste step; não improvise comandos de CLI. Guarde o forge resolvido em cache para o resto da execução e registre-o em `Overrides applied` no journal, com a origem da resolução (`CLAUDE.md` | `remote` | `default`). Se o CLI estiver ausente ou não autenticado, NÃO aborte: registre o soft-fail com a dica de instalação e siga os steps 7.2 a 7.7 normalmente — os artefatos, o merge e o push valem por si. Só os steps 7.8 e 7.9 são pulados, com o comando manual impresso no chat report.
+**7.0 — Resolver o forge.** Resolva o forge do projeto (`github` | `gitlab`) e faça a pré-checagem do CLI conforme `.claude/references/forge.md` (seções 1 e 2) — esse arquivo é canônico para as operações de forge deste step; não improvise comandos de CLI. Guarde o forge resolvido em cache para o resto da execução e registre-o em `Overrides applied` no journal, com a origem da resolução (`CLAUDE.md` | `remote` | `default`). Se o CLI estiver ausente ou não autenticado, NÃO aborte: registre o soft-fail com a dica de instalação e siga os steps 7.2 a 7.7 normalmente — os artefatos, o merge e o push valem por si. Só os steps 7.8 e 7.9 são pulados, com o comando manual impresso no chat report.
 
 **7.1 — Safety check (segunda linha de defesa).** A branch padrão já foi resolvida e cacheada no Step 1, e o Step 2.5 já deveria ter garantido uma branch de trabalho antes do ciclo 0. Este check cobre os casos em que isso não aconteceu: a resolução da branch padrão falhou, o override `no branch` estava ligado, o Step 2.5 caiu em soft-fail, ou o usuário trocou de branch no meio da execução.
 
@@ -522,7 +524,7 @@ Resultados:
 
 **7.6 — Finalize journal and commit remaining artifacts.** Antes do push:
 
-1. Atualize a linha `**Status:**` do header do journal para `success` e preencha o bloco **Final Verdict** (status `success`, completed-at, total de ciclos e commits, todos os eval-reports, itens restantes, termination reason) e os **Soft-fails** de nível de execução. Na linha **Pull request** do Final Verdict, grave: `push e abertura do PR acontecem depois do commit que inclui este journal; resultado e URL no chat report`. A URL do PR não é gravada no journal.
+1. Atualize a linha `**Status:**` do header do journal para `success` e preencha o bloco **Final Verdict** (status `success`, completed-at, total de ciclos e commits, todos os eval-reports, itens restantes, termination reason) e os **Soft-fails** de nível de execução. Na linha **Pull request** do Final Verdict, grave: `push, abertura e merge automático do PR acontecem depois do commit que inclui este journal; resultado e URL no chat report`. A URL do PR não é gravada no journal. Preencha também a seção `## Findings` do journal (veja **FINDINGS**).
 2. Faça o stage, com as mesmas regras do Step 7.2, de tudo que mudou desde o 7.2: os eval-reports (e suas pastas `eval-screenshots-<ts>/`) produzidos pelas avaliações posteriores ao 7.2, o journal desta execução e o `prd_progress.json` quando tiver mudado.
 3. Faça o commit com a mesma mensagem do Step 7.2 (`chore(F<ID>): record evaluation artifacts — run <run-id>`). Se o commit falhar, cancele a criação do PR e finalize com status `success` mais um aviso no chat report nomeando a falha.
 
@@ -577,6 +579,10 @@ Todos os ACs in-scope foram verificados ponta a ponta pelo contract evaluator:
 - ✓ <texto literal do AC>
 ...
 
+## Findings
+
+<lista de achados montada conforme **FINDINGS**, agrupada por rótulo; `*(nenhum achado)*` quando vazia>
+
 ## Implementation Cycle
 
 - Phases committed: <N> (pelo `implement-feature`)
@@ -609,11 +615,29 @@ Invoque a operação **"criar PR/MR"** (`references/forge.md` § 3.5) com o tít
 
 Capture a URL do PR/MR retornada. Se a criação falhar — inclusive quando o CLI está ausente ou não autenticado —, finalize com status `success` mais um aviso no chat report nomeando a falha e o comando manual completo para tentar de novo.
 
+A seção `## Findings` do template acima é **obrigatória**: ela nunca é omitida, e vazia vira `*(nenhum achado)*`. Passe o body por arquivo (`--body-file`), não por argumento, para não quebrar o Markdown com aspas e crases.
+
+**7.10 — Auto-merge do PR/MR.** Pulado com o override `no merge` (registre em `Overrides applied`). Fora isso, o orquestrador mergeia o PR/MR na branch padrão **quando não há problema de integração**. Achados (desvios do spec, soft-fails, fixes de design pendentes, notas do evaluator) **não** são problema de integração: eles já estão descritos no `## Findings` do PR/MR e do journal (veja **FINDINGS**) e não seguram o merge.
+
+Pré-condições, todas obrigatórias:
+
+1. O status final é `success` e o 7.8 ou o 7.9 devolveu a URL de um PR/MR aberto desta branch.
+2. O push do 7.7 teve sucesso e o HEAD local é o HEAD da branch remota (`git rev-parse HEAD` igual a `git rev-parse origin/<branch>`): o forge vai mergear exatamente o commit que o evaluator aprovou.
+3. Não há merge em andamento (`.git/MERGE_HEAD` ausente) e a working tree não tem mudança rastreada pendente.
+4. O forge diz que o PR/MR é mergeável sem conflito e sem check vermelho ou pendente — operação **"ver estado de merge de um PR/MR"** (`references/forge.md` § 3.7). Se o estado vier indeterminado (o forge ainda está calculando), tente de novo até 3 vezes, com 10 s entre as tentativas.
+
+Com as quatro valendo, aplique a operação **"mergear PR/MR"** (`references/forge.md` § 3.8): merge commit, sem squash, sem rebase, sem privilégio administrativo e sem apagar a branch de origem.
+
+- **Merge feito** → registre o SHA do merge commit no chat report (`Merge: ✓ merged into <padrão> (<sha>)`). Se a execução **não** está numa worktree ligada (`git rev-parse --git-dir` igual a `git rev-parse --git-common-dir`), atualize o checkout local: `git checkout <padrão> && git pull --ff-only`. Numa worktree (equipe do `implement-and-evaluate-tmux`), não troque de branch: a branch padrão está em checkout no checkout principal, e quem a atualiza é a Main.
+- **Alguma pré-condição falhou ou o merge foi recusado** → não insista e não contorne (nada de `--admin`, de reabrir o merge com outra estratégia nem de forçar push). Deixe o PR/MR aberto, registre o soft-fail `merge automático não feito: <motivo>` e imprima no chat report o comando manual. O status continua `success`. O caso típico é outra feature ter sido mergeada na branch padrão depois do Step 7.3 e o PR/MR ter ficado com conflito.
+
+O journal não registra o resultado do merge: ele foi commitado no Step 7.6, antes do push. O resultado vai no chat report (e, na wave, no status file da equipe, via Step 7.0 do `implement-and-evaluate-tmux`).
+
 ### Step 8 — Finalize
 
 1. **`keep env` no último evaluator (se o usuário pediu E o status final não for `success`)** — re-invoque o evaluator mais uma vez com `keep env` acrescentado ao input, para que o usuário tenha um ambiente vivo para inspecionar. Registre essa re-invocação no journal como uma entrada especial "post-finalize"; o status dela é apenas informativo (não muda o status final do orquestrador).
 
-2. **Grave o bloco final do journal** (e atualize a linha `**Status:**` do header) com: status final, total de ciclos, total de commits entre os ciclos (soma dos commits de fase + commits de fix), paths de todos os eval-reports produzidos (um por invocação do evaluator), itens failed/blocked restantes, soft-fails do journal e a linha **Pull request**: `PR not opened: <motivo>` (quando bloqueado ou pulado por branch padrão, falha de commit, falha de push, falha do CLI do forge ou status diferente de `success`). Quando o Step 7.6 já gravou o Final Verdict, não o regrave.
+2. **Grave o bloco final do journal** (e atualize a linha `**Status:**` do header) com: status final, total de ciclos, total de commits entre os ciclos (soma dos commits de fase + commits de fix), paths de todos os eval-reports produzidos (um por invocação do evaluator), itens failed/blocked restantes, soft-fails do journal, a seção `## Findings` (veja **FINDINGS**) e a linha **Pull request**: `PR not opened: <motivo>` (quando bloqueado ou pulado por branch padrão, falha de commit, falha de push, falha do CLI do forge ou status diferente de `success`). Quando o Step 7.6 já gravou o Final Verdict, não o regrave.
 
 3. **Grave o `prd_progress.json`** conforme **PROGRESS TRACKING**, de acordo com o status final.
 
@@ -653,6 +677,14 @@ Pull request:
   OR  ✓ Updated existing: <url>
   OR  ❌ Not opened — <motivo>: <uma linha + comando manual para tentar de novo>
 
+Merge:
+  ✓ Merged into <padrão>: <sha do merge commit>
+  OR  ⏸ Not merged — <motivo>: <comando manual>
+  OR  — skipped (`no merge` | sem PR/MR)
+
+Findings:
+- <achado, uma linha cada; o mesmo conteúdo do `## Findings` do journal>
+
 Latest eval-report: <path>
 Journal: <path>
 
@@ -669,6 +701,26 @@ Abort reason (if any): <um parágrafo>
 ```
 
 Se `keep eval env` foi respeitado, acrescente um bloco final listando os detalhes de conexão do ambiente vivo (URL do DB, URLs dos serviços, tmpdir) mais o comando explícito de limpeza para o usuário rodar depois.
+
+---
+
+## FINDINGS
+
+Todo achado da execução fica descrito em dois lugares — no `## Findings` do journal e no `## Findings` do body do PR/MR — e **nenhum achado segura a execução**: o loop segue, o PR/MR é aberto e o Step 7.10 mergeia. Quem decide o que fazer com um achado é quem lê o PR/MR depois. O que segura a entrega é só o veredito do evaluator (contrato não honrado) e problema de integração (conflito, check vermelho), nunca um achado.
+
+Conta como achado, e entra na lista:
+
+- **Desvios do implementador** — a seção `Deviations` do chat report do `implement-feature` (o `report_summary` do ciclo 0), cada desvio numa linha com o que a spec pedia, o que foi feito e por quê.
+- **Lacunas declaradas pelo implementador** — `Missing from spec`, `Missing prerequisites`, `Regressions` e `Pre-existing failures`, quando não vazias.
+- **Notas do evaluator** — o campo `notes` de cada subagente de evaluator desta execução (soft-fails, observações, insights defensivos registrados no eval-report), sem repetir a mesma nota de ciclos diferentes.
+- **Soft-fails do fix-runner** de cada ciclo, com o número do ciclo.
+- **Fixes de design pendentes** — quando o Step 6.5 terminou em `fail` ou `pass-with-findings`: `<DSG-NN> (<severity>) — <título>`.
+- **Soft-fails de nível de execução** do orquestrador (lockfile obsoleto, fallback da branch padrão, `prd_progress.json` fora do repositório etc.).
+- **Overrides ignorados**, com o motivo.
+
+Formato, igual no journal e no PR/MR: um bullet por achado, agrupado pelos rótulos acima em negrito, em pt-BR, específico o bastante para o revisor entender sem abrir o relatório (cite arquivo, rota ou item do contrato quando houver). Lista vazia vira a linha `*(nenhum achado)*` — a seção nunca é omitida, para que "sem achados" fique registrado como fato e não como esquecimento.
+
+O journal recebe a seção no Step 7.6 (ou no Step 8, quando o status não é `success`), antes do commit de artefatos. O body do PR/MR recebe a mesma lista no Step 7.9. Quando o 7.8 encontra um PR/MR já aberto, atualize o body dele com a seção nova pela API REST do forge (no GitHub, `gh api -X PATCH repos/<owner>/<repo>/pulls/<N> -F body=@<arquivo>`; o `gh pr edit` falha em alguns repositórios por causa da descontinuação dos Projects clássicos). Falha nessa atualização é soft-fail.
 
 ---
 
@@ -756,7 +808,9 @@ A anotação do orquestrador serve à clareza forense do JSON. O journal em `<fe
 - Quando o Step 6 calcular `success`, rode o Step 7 (fluxo de criação do PR): verifique que a branch atual não é a branch padrão, commite os artefatos de avaliação desta execução, faça fetch + merge de `origin/<default>`, resolva o conflito do `prd_progress.json` e despache o `fix-runner` Mode B para os demais conflitos, reavalie depois do merge, finalize o journal e commite os artefatos restantes, faça push da branch e então abra o PR/MR pelo forge resolvido, com o título canônico (`feat(F<ID>): <Feature Name>`) e o template de body documentado no Step 7. Pule o Step 7 de forma limpa (aviso no chat report, status continua `success`) quando a branch for a branch padrão, um commit de artefatos falhar, o push falhar ou a criação do PR/MR falhar — o trabalho está feito; só o passo de anúncio não pôde ser concluído.
 - Nos commits de artefatos (Steps 7.2, 7.6 e 8.4), faça stage por path explícito apenas dos eval-reports e das pastas `eval-screenshots-<ts>/` desta execução, dos design-reports e das pastas `design-screenshots-<ts>/` desta execução, do journal desta execução, do `prd_progress.json` e do trio da feature (`spec.md`, `plan.md`, `contract.md`) — o `prd_progress.json` e cada arquivo do trio só quando `git status --porcelain -- <path>` mostrar mudança.
 - Na checagem pré-execução do Step 1, avise numa linha — sem abortar, sem perguntar — quando o PRD ou o `prd_progress.json` não estiverem versionados na branch padrão local.
-- Resolva o forge (`github` | `gitlab`) uma única vez, no Step 7.0, conforme `.claude/references/forge.md`. Esse arquivo é canônico para as seis operações de forge; nunca embuta comandos de CLI aqui nem assuma `gh`. CLI ausente ou não autenticado é soft-fail (o abort preventivo existe só no `implement-and-evaluate-tmux`, Step 2.4).
+- Resolva o forge (`github` | `gitlab`) uma única vez, no Step 7.0, conforme `.claude/references/forge.md`. Esse arquivo é canônico para as operações de forge; nunca embuta comandos de CLI aqui nem assuma `gh`. CLI ausente ou não autenticado é soft-fail (o abort preventivo existe só no `implement-and-evaluate-tmux`, Step 2.4).
+- Descreva todo achado da execução (veja **FINDINGS**) no `## Findings` do journal e do body do PR/MR, e siga em frente: achado nunca para o loop, nunca impede o PR/MR e nunca impede o merge.
+- No `success`, depois de abrir ou atualizar o PR/MR, mergeie-o pelo Step 7.10 quando as quatro pré-condições valerem; caso contrário deixe-o aberto com o motivo no chat report. Pule com `no merge`.
 - Detecte PRs/MRs existentes pela branch de origem (`references/forge.md` § 3.4) antes de criar; se houver, apenas faça push e reporte a URL existente.
 - Busque a issue aberta `[F<ID>]` correspondente (criada pelo `spec-writer`) conforme `references/forge.md` § 3.2 imediatamente antes de compor o body do PR/MR no Step 7.9. Quando houver correspondência, injete `## Closes\n\nCloses #<N>` no body para que o forge feche a issue automaticamente no merge; quando não houver ou o CLI falhar, omita a seção inteira e continue.
 
@@ -764,7 +818,9 @@ A anotação do orquestrador serve à clareza forense do JSON. O journal em `<fe
 
 - Edite código, contratos, specs, plans, eval-reports ou qualquer `orchestration-*.md` anterior. Somente leitura sobre o projeto, exceto pelo journal da execução atual, pelo lockfile, pelas escritas no `prd_progress.json` descritas em **PROGRESS TRACKING**, pela criação da branch de trabalho no Step 2.5 e pelos commits dos Steps 7 e 8.4.
 - Grave `status` no `prd_progress.json` fora dos casos `exhausted` / `stuck` / `aborted` (sempre `fail`) e `pr-blocked`. O status é, de resto, das sub-skills (`implement-feature` / `evaluator` / `fix-runner`).
-- Commite fora dos Steps 7 e 8.4, ou faça push ou abra PRs fora do Step 7. Nenhum commit do orquestrador e nenhum push durante o loop de verificação; nenhum push no Step 8; nenhum PR aberto em `manual-pending` / `stuck` / `exhausted` / `aborted` / `pr-blocked`.
+- Commite fora dos Steps 7 e 8.4, faça push ou abra PRs fora do Step 7, ou mergeie PR/MR fora do Step 7.10.
+- Mergeie um PR/MR com conflito, check vermelho ou pendente, ou cujo HEAD não seja o commit aprovado pelo evaluator; use merge administrativo (`--admin`), squash ou rebase; apague a branch de origem no merge.
+- Omita um achado do `## Findings`, ou trate um achado como motivo para parar a execução ou segurar o merge. Nenhum commit do orquestrador e nenhum push durante o loop de verificação; nenhum push no Step 8; nenhum PR aberto em `manual-pending` / `stuck` / `exhausted` / `aborted` / `pr-blocked`.
 - Faça commit no Step 8.4 com um merge em andamento (`.git/MERGE_HEAD` presente) — liste os paths no chat report em vez disso.
 - Faça stage do `.orchestrate.lock`, de relatórios ou journals de outras execuções, de arquivos da pasta de outra feature (inclusive o trio dela), ou use `git add -A` / `git add .`.
 - Commite na branch padrão para versionar o planejamento. O aviso do Step 1 orienta; o PRD e o `prd_progress.json` chegam à branch padrão por commit ou PR/MR do usuário.
@@ -795,6 +851,7 @@ A anotação do orquestrador serve à clareza forense do JSON. O journal em `<fe
 | `with design review` | Liga o Step 6.5 (design-review + fix-runner Mode C) entre o `success` e a criação do PR. | off |
 | `max <N> design passes` | Budget do loop do Step 6.5. Só tem efeito com `with design review`. | 2 |
 | `no branch` | Pula o Step 2.5; a execução fica na branch atual, seja ela qual for. Na branch padrão, isso significa commits direto nela e nenhum PR/MR no fim. | off (o Step 2.5 roda) |
+| `no merge` | Pula o Step 7.10; o PR/MR fica aberto para o merge humano. | off (o Step 7.10 roda) |
 
 Qualquer outra coisa reconhecida na string de input é **repassada literalmente** à invocação do `implement-feature` no ciclo 0 como parte do seu `tail`. O orquestrador não interpreta esses overrides; o implementador interpreta. Exemplos que são repassados:
 
@@ -844,4 +901,6 @@ Texto não reconhecido fica no `tail`. Se o implementador o ignorar, isso é pro
 - **Conflito no `prd_progress.json` com um dos lados sem parse** → a resolução mecânica do Step 7.4 não é possível; terminal `pr-blocked`.
 - **Um hook de commit recusa o commit de artefatos (Step 7.2 ou 7.6)** → não contorne; cancele a criação do PR e finalize com `success` mais o aviso no chat report. Se a falha foi no 7.6, o Step 8.4 não tenta de novo e o Final Verdict já gravado fica sem commit.
 - **O fluxo do PR para antes do Step 7.6 sem merge em andamento (falha do git no 7.3, status que deixa de ser `success` depois do 7.5)** → o Step 8.4 commita os artefatos restantes. Todos os commits da execução ficam na branch local sem push, como acontece com os commits de fase e de fix em qualquer status diferente de `success`.
+- **PR/MR deixa de ser mergeável entre o Step 7.3 e o 7.10** (outra feature, tipicamente de uma wave paralela, foi mergeada na branch padrão nesse meio-tempo) → o Step 7.10 não mergeia, registra o soft-fail e deixa o PR/MR aberto; o status continua `success`. Re-invocar o orquestrador na mesma feature refaz o merge da branch padrão (Step 7.3), reavalia e tenta o 7.10 de novo.
+- **Achados sem nenhuma falha de contrato** (desvios do spec, notas do evaluator) → não mudam nada no fluxo: vão para o `## Findings` e o merge acontece.
 - **`pr-blocked` com merge em andamento** → o Step 8.4 não commita; o merge fica para o usuário, e o chat report lista os paths dos artefatos restantes para entrarem no commit do merge.

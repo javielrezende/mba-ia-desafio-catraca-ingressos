@@ -8,7 +8,7 @@ do `implement-and-evaluate-tmux` o grava no Step 7.0 a partir da operação 3.4.
 
 Referência a partir de uma skill: `.claude/references/forge.md`.
 
-O pipeline usa **seis operações** de forge, e nenhuma delas é essencial para o
+O pipeline usa **oito operações** de forge, e nenhuma delas é essencial para o
 trabalho em si. Implementação, avaliação, correção e commits acontecem sem forge
 nenhum — o forge só entra no anúncio (issue de acompanhamento e PR/MR). Por isso
 toda falha aqui é **soft-fail**: registre, imprima o comando manual e siga.
@@ -87,7 +87,7 @@ Para o GitHub, o link é `https://github.com/cli/cli#installation`
 
 ---
 
-## 3. As seis operações
+## 3. As oito operações
 
 Cada operação está definida pela **semântica**, não pelo comando. O comando é a
 implementação de cada forge. Quando a saída de um forge não casar exatamente com
@@ -189,6 +189,43 @@ Mapeamento dos campos — **é aqui que os dois forges mais divergem**:
 **Literal de estado aberto:** `OPEN` no GitHub, `opened` no GitLab. Quem checa
 "o PR/MR está aberto?" precisa aceitar os dois — comparar com `OPEN` literal
 rejeita todo MR do GitLab.
+
+### 3.7 — Ver estado de merge de um PR/MR
+
+> **Semântica:** dado `<número>`, o PR/MR pode ser mergeado agora, sem conflito e
+> sem check vermelho ou pendente? Devolver `sim`, `não` (com o motivo) ou
+> `indeterminado` (o forge ainda está calculando).
+
+| Forge | Comando |
+|---|---|
+| `github` | `gh pr view <N> --json state,mergeable,mergeStateStatus,headRefOid` |
+| `gitlab` | `glab mr view <iid> -F json` |
+
+Leitura:
+
+| Forge | `sim` | `indeterminado` | `não` |
+|---|---|---|---|
+| `github` | `state == OPEN`, `mergeable == MERGEABLE` e `mergeStateStatus` em {`CLEAN`, `HAS_HOOKS`} | `mergeable == UNKNOWN` ou `mergeStateStatus == UNKNOWN` | qualquer outro valor (`CONFLICTING`, `DIRTY`, `BLOCKED`, `BEHIND`, `UNSTABLE`, `DRAFT`) |
+| `gitlab` | `state == opened` e `detailed_merge_status == mergeable` | `detailed_merge_status` em {`checking`, `unchecked`, `preparing`} | qualquer outro valor |
+
+O chamador também confere que o HEAD do PR/MR (`headRefOid` no GitHub, `sha` no
+GitLab) é o commit que ele empurrou.
+
+Quem usa: o `implement-and-evaluate` no Step 7.10.
+
+### 3.8 — Mergear PR/MR
+
+> **Semântica:** mergear o PR/MR na branch de destino com **merge commit** (sem
+> squash, sem rebase), sem privilégio administrativo e sem apagar a branch de origem.
+
+| Forge | Comando |
+|---|---|
+| `github` | `gh pr merge <N> --merge` |
+| `gitlab` | `glab mr merge <iid> --yes` |
+
+Nunca acrescente `--admin` (GitHub) nem contorne proteção de branch: se o forge
+recusa, o merge fica para o humano. Quem usa: o `implement-and-evaluate` no
+Step 7.10.
 
 ---
 

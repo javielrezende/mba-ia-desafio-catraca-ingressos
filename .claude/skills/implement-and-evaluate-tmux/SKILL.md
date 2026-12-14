@@ -1,6 +1,6 @@
 ---
 name: implement-and-evaluate-tmux
-description: Despacha uma wave inteira do PRD em paralelo, criando um worktree git isolado e uma janela tmux por feature, cada uma rodando `/implement-and-evaluate` de forma independente. A sessão Main do Claude orquestra apenas o despacho (criação das worktrees, layout do tmux, throttling e a serialização das Foundation Features), depois faz polling até toda equipe atingir um status terminal, e então emite um único relatório consolidado e grava `wave-status.md`. Cada equipe abre seu próprio PR (com resolução de conflitos) no sucesso; falhas preservam a worktree para inspeção. Use quando o usuário quiser tocar uma wave inteira concorrentemente — ex.: `/implement-and-evaluate-tmux wave 3`, `/implement-and-evaluate-tmux F03,F05,F07`, `/implement-and-evaluate-tmux wave 3 except F04`.
+description: Despacha uma wave inteira do PRD em paralelo, criando um worktree git isolado e uma janela tmux por feature, cada uma rodando `/implement-and-evaluate` de forma independente. A sessão Main do Claude orquestra apenas o despacho (criação das worktrees, layout do tmux, throttling e a serialização das Foundation Features), depois faz polling até toda equipe atingir um status terminal, e então emite um único relatório consolidado e grava `wave-status.md`. Cada equipe abre seu próprio PR (com resolução de conflitos) no sucesso e o mergeia quando não há problema de integração; falhas preservam a worktree para inspeção. Use quando o usuário quiser tocar uma wave inteira concorrentemente — ex.: `/implement-and-evaluate-tmux wave 3`, `/implement-and-evaluate-tmux F03,F05,F07`, `/implement-and-evaluate-tmux wave 3 except F04`.
 ---
 
 # Implement and Evaluate (tmux)
@@ -117,7 +117,7 @@ Por execução:
 
 5. **Relatório consolidado no chat**, emitido pela Main depois que toda equipe atingiu status terminal. Formato fixado por `references/wave-status-template.md`.
 
-Esta skill nunca edita código, nunca commita e nunca abre PRs. Código, commits e PRs são produzidos pelas invocações de `/implement-and-evaluate` de cada equipe, cada uma a partir da sua própria worktree.
+Esta skill nunca edita código, nunca commita, nunca abre nem mergeia PRs. Código, commits, PRs e merges são produzidos pelas invocações de `/implement-and-evaluate` de cada equipe, cada uma a partir da sua própria worktree.
 
 ---
 
@@ -475,7 +475,7 @@ A Main lê esses números, calcula o TETO conforme a regra do Step 5.1, despacha
 
 **7.0 — Buscar a URL da PR/MR de cada equipe.** O journal da equipe não tem a URL: o `/implement-and-evaluate` o fecha no Step 7.6 dele, antes do push e da criação da PR/MR, e grava na linha **Pull request** que a URL fica no chat report. Por isso quem preenche o `pr_url` do status file é a Main, consultando o forge.
 
-Para cada equipe com `status=success` (só o sucesso abre PR/MR), aplique a operação **"listar PR/MR pela branch de origem"** (`.claude/references/forge.md` § 3.4) sobre `feat/F<ID>-<slug>`, com o forge resolvido e guardado em cache no Step 2.4 — não resolva de novo. Rode do checkout principal: o remote é o mesmo das worktrees, e a consulta funciona mesmo que a janela da equipe já tenha sido fechada. Da saída JSON, tire a URL do primeiro item: `url` no GitHub, `web_url` no GitLab.
+Para cada equipe com `status=success` (só o sucesso abre PR/MR), aplique a operação **"listar PR/MR pela branch de origem"** (`.claude/references/forge.md` § 3.4), **incluindo PR/MR já mergeado** — no sucesso a equipe normalmente já mergeou o seu no Step 7.10 dela (no GitHub, acrescente `--state all` e o campo `state`; no GitLab, `--all`) —, sobre `feat/F<ID>-<slug>`, com o forge resolvido e guardado em cache no Step 2.4 — não resolva de novo. Rode do checkout principal: o remote é o mesmo das worktrees, e a consulta funciona mesmo que a janela da equipe já tenha sido fechada. Da saída JSON, tire a URL do primeiro item: `url` no GitHub, `web_url` no GitLab.
 
 - **PR/MR encontrado** → acrescente `pr_url=<url>` ao status file, com reescrita atômica que preserva os demais campos:
 
@@ -484,6 +484,7 @@ Para cada equipe com `status=success` (só o sucesso abre PR/MR), aplique a oper
   { grep -v '^pr_url=' "$sf"; echo "pr_url=<url>"; } > "$sf.tmp.$$" && mv -f "$sf.tmp.$$" "$sf"
   ```
 
+  Grave também `pr_state=<merged|open>` da mesma forma. Depois de processar todas as equipes, se alguma PR/MR estiver `merged`, atualize a branch padrão do checkout principal com `git pull --ff-only` (só fast-forward; falha é soft-fail). Equipes com `pr_state=open` no sucesso ficaram com o merge automático pendente — tipicamente porque outra equipe mergeou antes e o PR/MR delas ganhou conflito; liste-as no relatório com o comando para re-rodar `/implement-and-evaluate F<ID>`, que refaz o merge da branch padrão e tenta o merge de novo.
 - **Nenhum resultado** (o push ou a criação da PR/MR falhou dentro da equipe, que termina `success` com o aviso no painel dela) → não grave o campo. A tabela mostra a equipe sem PR/MR.
 - **Falha do CLI** (rede, token expirado depois do Step 2.4, flag rejeitado pela versão do `glab`) → não grave o campo e registre o soft-fail `"URL da PR/MR de F<ID> não recuperada: <erro>"`. Siga para a próxima equipe.
 
@@ -656,8 +657,8 @@ Nos dois regimes, o `wave-status.md` é o retrato canônico de nível de wave (s
 - **`permission-mode=auto` indisponível na sessão** (plano ou `permissions.disableAutoMode`) → a equipe cai em prompt e fica parada até o timeout. Sintoma: `running` no dashboard com o ciclo sem avançar. Veja **PERMISSÕES** para a saída.
 - **O processo claude de uma equipe sai antes de o vigia ver o fim** (crash, ou `/exit` manual no meio da execução) → o driver encerra o vigia e faz ele mesmo o parse do journal desta execução: Final Verdict terminal → aquele status; journal sem Final Verdict terminal → `aborted` com `abort_reason=journal-missing-final-verdict`; nenhum journal desta execução → `aborted` com `abort_reason=journal-not-found`. O `claude_exit=<n>` fica no status file.
 - **O `/implement-and-evaluate` de uma equipe aborta antes de criar o journal** (Steps 1 a 2.5 dele: trio ausente, lock de outra execução viva, branch em checkout em outra worktree) → o claude continua aberto no prompt e o vigia nunca encontra um journal desta execução. A equipe fica `running` até o `team-timeout`, como antes do vigia. O motivo do abort fica no painel da equipe enquanto ela roda, e no `status/F<ID>.log` (captura do `pipe-pane`) depois que o timeout mata a janela.
-- **PR/MR de uma equipe mergeado ou fechado antes do Step 7.0** → a operação 3.4 só lista PR/MR abertos, então a busca não o encontra e a equipe aparece sem PR/MR na tabela, sem soft-fail. A URL continua no `status/F<ID>.log` (captura do painel), onde o chat report da equipe a imprimiu.
-- **Colisão de PR: PRs de duas equipes tocam os mesmos arquivos** → não é problema desta skill. Cada `/implement-and-evaluate` resolve seus conflitos no Step 7 dele. Se o usuário mergear os dois PRs/MRs em sequência, o próprio forge cuida do merge humano do segundo.
+- **PR/MR de uma equipe mergeado antes do Step 7.0** → é o caso normal: a equipe mergeia o próprio PR/MR no Step 7.10 do `/implement-and-evaluate`. A busca do Step 7.0 inclui PR/MR mergeado e grava `pr_state=merged`. PR/MR **fechado** sem merge não é procurado e a equipe aparece sem PR/MR na tabela, sem soft-fail. A URL continua no `status/F<ID>.log` (captura do painel), onde o chat report da equipe a imprimiu.
+- **Colisão de PR: PRs de duas equipes tocam os mesmos arquivos** → não é problema desta skill. Cada `/implement-and-evaluate` resolve seus conflitos no Step 7 dele. Como cada equipe mergeia o próprio PR/MR (Step 7.10 do `/implement-and-evaluate`), a primeira a terminar entra; a segunda pode encontrar o seu com conflito e deixá-lo aberto, com o motivo. O Step 7.0 lista essas equipes com `pr_state=open`, e re-rodar a feature resolve.
 - **Ctrl-C / SIGTERM na Main** → as equipes continuam no tmux. Nenhum relatório consolidado é emitido. O usuário pode `tmux attach -t iaet-<wave-tag>-<run-id>`. A sessão foi criada destacada (`new-session -d`) precisamente para sobreviver à Main.
 - **`max-parallel=1`** → wave totalmente serial; ainda assim roda em worktrees + tmux pelo isolamento.
 - **`max-parallel=N` maior que o número de features** → sem throttling; todas as do bloco paralelo sobem de uma vez. Tudo bem.
@@ -684,5 +685,5 @@ Nos dois regimes, o `wave-status.md` é o retrato canônico de nível de wave (s
 
 **`references/`** — documentos só de leitura que o orquestrador consulta e nunca executa:
 - `references/wave-status-template.md` — formato fixado do `wave-status.md` E do relatório consolidado no chat.
-- `.claude/references/forge.md` — canônico para a resolução do forge, a pré-checagem de CLI e as seis operações de GitHub/GitLab usadas pelo pipeline.
+- `.claude/references/forge.md` — canônico para a resolução do forge, a pré-checagem de CLI e as oito operações de GitHub/GitLab usadas pelo pipeline.
 - `.claude/references/progress-schema.md` — canônico para o schema do `prd_progress.json`: chaves, valores de `status`, semântica dos campos e invariantes. A seleção por wave dos Steps 1.4–1.6 lê esse arquivo.

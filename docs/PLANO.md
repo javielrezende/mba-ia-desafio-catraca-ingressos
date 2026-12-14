@@ -61,7 +61,9 @@ Checklist do desafio, do brief ao produto entregue. Legenda: `[x]` feito · `[ ]
 ## Regra de branches (vale para todas as fases daqui em diante)
 
 Nada é commitado na `main`. Cada execução roda numa branch própria, criada a partir da `main`
-atualizada, e chega à `main` só por PR que **você** mergeia. Depois de cada merge:
+atualizada, e chega à `main` só por PR. Quando o PR não tem problema de integração, o próprio
+Claude o mergeia (Step 7.10 do `/implement-and-evaluate`); os achados da execução ficam no
+`## Findings` do PR e do journal e não seguram o merge. Depois de cada merge:
 `git checkout main && git pull`. A regra está no `CLAUDE.md` (seção **Convenções**).
 
 - Planejamento/documentação → `docs/<assunto>` (PR de docs).
@@ -90,8 +92,7 @@ Este `PLANO.md` é o seu checklist: as skills **não leem** este arquivo. Elas l
       variáveis de porta de cada serviço)
 - [x] Ajustar `permissions.allow` do `.claude/settings.json` à stack (incluir `tmux`, os
       comandos de subir/derrubar/gates)
-- [ ] **→ PRÓXIMO:** Branch `docs/stack` → PR → merge → `git pull`; depois, Fase 4 W1:
-      `/spec-writer F01`
+- [x] Branch `docs/stack` → PR → merge → `git pull` (PR #2); depois, Fase 4 W1: `/spec-writer F01`
 
 ## Fases 4 e 5 — Spec e implementação, wave por wave
 
@@ -116,11 +117,14 @@ codebase, e a spec da F02 precisa enxergar o que a F01 de fato construiu.
    (na F01, com entrevista: ela fixa as convenções que as outras herdam)
 3. Revise o `contract.md` (é o que o avaliador vai cobrar; último ponto barato de ajuste)
 4. `/implement-and-evaluate F0x` — a partir da `main`, ele cria `feat/F0x-<nome>` antes do
-   primeiro commit, leva o trio junto, roda implementar → avaliar → corrigir e abre o PR
-5. Revise e **mergeie o PR** → `git checkout main && git pull`
+   primeiro commit, leva o trio junto, roda implementar → avaliar → corrigir, abre o PR e,
+   sem problema de integração, **mergeia o PR** e atualiza a `main` local (Step 7.10)
+5. Leia o `## Findings` do PR (desvios e achados ficam registrados ali e no journal, sem
+   segurar o merge); se o PR ficou aberto, o relatório diz por quê
 
-- [ ] W1 — F01 (depois do merge: conferir o harness à mão — clone limpo, subir, derrubar com
-      `docker ps` vazio, subir de novo)
+- [x] W1 — F01 (PR #3, merge `827d0cb`)
+- [ ] Conferir o harness da F01 à mão — clone limpo, subir, derrubar com `docker ps` vazio,
+      subir de novo
 - [ ] W2 — F02
 - [ ] W3 — F03
 
@@ -129,12 +133,13 @@ codebase, e a spec da F02 precisa enxergar o que a F01 de fato construiu.
 1. `git checkout main && git pull`
 2. `git checkout -b docs/spec-wave-4`
 3. `/spec-writer wave 4` — gera os três trios (F04, F05, F06) em paralelo
-4. Revise os três `contract.md`; commit na branch → PR → **mergeie** → `git checkout main && git pull`
+4. Revise os três `contract.md`; commit na branch → PR → merge → `git checkout main && git pull`
    (obrigatório: as worktrees nascem da `main` e abortam com "trio ausente" sem isso)
 5. `/implement-and-evaluate-tmux wave 4` — uma worktree, uma branch `feat/F0x-*` e uma janela
-   tmux por feature, cada uma abrindo o próprio PR
-6. Mergeie os três PRs (conflito faz parte; o `fix-runner` resolve na branch) e anote os links
-   no README
+   tmux por feature, cada uma abrindo e mergeando o próprio PR
+6. Confira no relatório da wave os PRs que ficaram abertos (`pr_state=open`, tipicamente por
+   conflito com o merge de outra equipe) e re-rode `/implement-and-evaluate F0x` neles; anote
+   os links dos três PRs no README
 7. Confira a prova de paralelismo: o primeiro commit de cada PR é anterior ao último commit
    dos outros
 

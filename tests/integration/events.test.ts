@@ -127,10 +127,13 @@ describe("events", () => {
     expect(await cancelEvent(ORG_A, a.id)).toEqual({ ok: false, reason: "invalid_state" });
     expect((await row(a.id)).status).toBe("draft");
     await publishEvent(ORG_A, a.id);
-    expect((await cancelEvent(ORG_A, a.id)).ok).toBe(true);
+    const cancelled = await cancelEvent(ORG_A, a.id);
+    expect(cancelled.ok).toBe(true);
+    if (cancelled.ok) expect(cancelled.settlement).toEqual({ refunded: 0, cancelled: 0 });
     const r = await row(a.id);
     expect(r.status).toBe("cancelled");
     expect(r.cancelledAt).not.toBeNull();
+    expect(r.reserved).toBe(0);
     expect(await cancelEvent(ORG_A, a.id)).toEqual({ ok: false, reason: "cancelled" });
   });
 

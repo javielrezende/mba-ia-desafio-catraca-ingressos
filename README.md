@@ -174,9 +174,14 @@ Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
   worker no processo do app aplica a resposta quando ela vence, só sobre ingressos ainda
   `pending`. Só o final do cartão é guardado.
 - **Código do ingresso:** 8 caracteres sem `0`, `O`, `1` e `I`, únicos no banco.
+- **Cancelamento do evento e ingressos:** ao confirmar o cancelamento, na mesma operação, todo
+  ingresso confirmado passa a "estornado" e todo pendente passa a "cancelado", de qualquer canal de
+  venda (vitrine ou parceiros); ingressos recusados continuam "recusados" e as vagas ocupadas vão a
+  zero. Uma resposta do gateway que chegue depois não muda mais nada: estornado e cancelado são
+  definitivos. "Estornado" é um status do ingresso — não há cobrança real a devolver (gateway
+  simulado). O participante vê o status novo ao recarregar "Meus ingressos".
 - **API de parceiros:** a compra pela API usa o mesmo serviço de compra da vitrine (mesma reserva
   atômica, mesmo gateway simulado); o corpo é validado antes de qualquer leitura do evento, e os
   erros seguem a precedência chave → corpo → evento → vaga. `startsAt` sai com o offset do fuso do
   app, como no exemplo do contrato fixo.
-- Demais decisões (check-in, cancelamento com estorno) são registradas pelas features que as
-  implementam.
+- Demais decisões (check-in) são registradas pelas features que as implementam.

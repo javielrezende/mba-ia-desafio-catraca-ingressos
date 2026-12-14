@@ -88,13 +88,13 @@
         "F02",
         "F03"
       ],
-      "status": "pending",
-      "cycles": 0,
+      "status": "done",
+      "cycles": 1,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-13T22:17:45Z",
-      "completed_at": null
+      "report_path": "docs/F06-efeitos-do-cancelamento-nos-ingressos/eval-report-2026-12-14T07-13-38Z.md",
+      "started_at": "2026-12-14T03:03:36Z",
+      "updated_at": "2026-12-14T07:21:35Z",
+      "completed_at": "2026-12-14T07:21:35Z"
     },
     "F07": {
       "name": "Painel do evento",

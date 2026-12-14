@@ -3,6 +3,7 @@ import { getDb, type Db } from "@/db/client";
 import { events, type Event } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import type { EventInput } from "@/lib/validation";
+import { settleEventTickets, type Settlement } from "@/server/tickets/cancellation";
 
 export type EventRefusal = "not_found" | "cancelled" | "capacity_below_reserved" | "invalid_state";
 
@@ -113,14 +114,29 @@ export async function publishEvent(organizerId: string, eventId: string, db: Db 
   return { ok: false, reason: await classify(organizerId, eventId, db) };
 }
 
-/** Cancelar: só a partir de publicado; grava `cancelled_at`; irreversível (BR-10, BR-11). */
-export async function cancelEvent(organizerId: string, eventId: string, db: Db = getDb()): Promise<EventResult> {
+export type CancelEventResult =
+  | { ok: true; event: Event; settlement: Settlement }
+  | { ok: false; reason: EventRefusal };
+
+/**
+ * Cancelar: só a partir de publicado; grava `cancelled_at`; irreversível (BR-10, BR-11 da F02).
+ *
+ * Numa transação (F06, BR-01/BR-06/BR-07): o `UPDATE` condicional do evento (que também zera
+ * `reserved`) e, só quando ele devolve linha, a passagem dos ingressos (`settleEventTickets`).
+ * Se a passagem falhar, o rollback mantém o evento `published`. Recusa não toca nenhum ingresso.
+ */
+export async function cancelEvent(organizerId: string, eventId: string, db: Db = getDb()): Promise<CancelEventResult> {
   if (!eventId || eventId.length > 100) return { ok: false, reason: "not_found" };
-  const [row] = await db
-    .update(events)
-    .set({ status: "cancelled", cancelledAt: sql`now()`, updatedAt: sql`now()` })
-    .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId), eq(events.status, "published")))
-    .returning();
-  if (row) return { ok: true, event: row };
+  const done = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(events)
+      .set({ status: "cancelled", cancelledAt: sql`now()`, reserved: 0, updatedAt: sql`now()` })
+      .where(and(eq(events.id, eventId), eq(events.organizerId, organizerId), eq(events.status, "published")))
+      .returning();
+    if (!row) return null;
+    const settlement = await settleEventTickets(tx, eventId);
+    return { event: row, settlement };
+  });
+  if (done) return { ok: true, event: done.event, settlement: done.settlement };
   return { ok: false, reason: await classify(organizerId, eventId, db) };
 }

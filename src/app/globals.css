@@ -493,3 +493,36 @@ h2 {
   margin: 0;
   font-size: 0.875rem;
 }
+
+/* Painel do evento (F07): grade de seis números no padrão dos cartões da gestão. */
+.panel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.panel__item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  background: var(--bg);
+}
+
+.panel__item dt {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.panel__item dd {
+  margin: 4px 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

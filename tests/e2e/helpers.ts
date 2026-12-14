@@ -110,3 +110,34 @@ export async function signInAndWait(page: Page, email: string, password: string)
   await signIn(page, email, password);
   await expect(header(page).getByRole("button", { name: "Sair" })).toBeVisible();
 }
+
+/** Região de resultado do check-in na página de gestão (texto = só a mensagem de R10). */
+export function checkInResult(page: Page) {
+  return page.getByRole("region", { name: "Check-in" }).getByRole("status");
+}
+
+/** Faz o check-in de um código na página de gestão (organizador dono já nela). */
+export async function checkIn(page: Page, code: string) {
+  const section = page.getByRole("region", { name: "Check-in" });
+  await section.getByLabel("Código do ingresso").fill(code);
+  await section.getByRole("button", { name: "Fazer check-in" }).click();
+}
+
+/** Compra pela vitrine e devolve o código exibido em "Meus ingressos" (participante já logado). */
+export async function buyAndReadCode(page: Page, eventId: string, eventName: string, card: string): Promise<string> {
+  await buyTicket(page, eventId, card);
+  await expect(page).toHaveURL(/\/meus-ingressos\?compra=tkt_/);
+  const row = page.getByTestId("ticket-row").filter({ hasText: eventName }).first();
+  await expect(row).toBeVisible();
+  return (await row.locator("code").innerText()).trim();
+}
+
+/** Recarrega "Meus ingressos" até a linha do evento conter o texto. */
+export async function waitTicketStatus(page: Page, eventName: string, text: string, timeout = 8000) {
+  await expect
+    .poll(async () => {
+      await page.reload();
+      return page.getByTestId("ticket-row").filter({ hasText: eventName }).first().innerText();
+    }, { timeout, intervals: [500] })
+    .toContain(text);
+}

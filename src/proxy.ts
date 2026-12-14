@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, getSessionUser } from "@/server/auth/session";
+import { MESSAGES } from "@/lib/validation";
 import { isValidPartnerKey } from "@/server/partner-keys";
 
 /**
@@ -34,6 +35,15 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   if (user.role !== "organizer") {
+    const method = request.method.toUpperCase();
+    if (method !== "GET" && method !== "HEAD") {
+      // Envio forçado (ex.: Server Action) por participante: 403 direto. Um rewrite para a página
+      // de acesso negado faria o Next responder 409 "Server Action unavailable".
+      return new NextResponse(MESSAGES.organizerOnly, {
+        status: 403,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
     return NextResponse.rewrite(new URL("/acesso-negado", request.url), { status: 403 });
   }
 

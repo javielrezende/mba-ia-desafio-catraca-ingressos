@@ -98,7 +98,9 @@ test("e2e: publica, edita e cancela com confirmação", async ({ page }) => {
   await expect(summary(page)).toContainText("Cancelado");
   await expect(page.getByText("Este evento foi cancelado.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Salvar alterações" })).toHaveCount(0);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  // O único campo que resta é o "Código do ingresso" do check-in (F05, disponível em evento cancelado).
+  await expect(page.getByRole("textbox")).toHaveCount(1);
+  await expect(page.getByLabel("Nome")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publicar" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Cancelar evento" })).toHaveCount(0);
 

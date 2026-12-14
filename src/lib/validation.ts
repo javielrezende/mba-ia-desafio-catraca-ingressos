@@ -199,3 +199,22 @@ export function parseCardNumber(
   if (!/^\d{16}$/.test(digits)) return { ok: false, error: TICKET_MESSAGES.cardInvalid };
   return { ok: true, digits, last4: digits.slice(12) };
 }
+
+/**
+ * Corpo da compra pela API de parceiros (BR-05 da F04): `buyerEmail` string que, após trim e
+ * minúsculas, é um e-mail válido de até 254 caracteres; `cardNumber` string com exatamente 16
+ * dígitos (sem espaços). Campos extras são ignorados.
+ */
+export const partnerPurchaseSchema = z.object({
+  buyerEmail: emailSchema,
+  cardNumber: z.string().regex(/^\d{16}$/),
+});
+
+export function parsePartnerPurchase(
+  raw: unknown,
+): { ok: true; buyerEmail: string; cardNumber: string } | { ok: false } {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false };
+  const parsed = partnerPurchaseSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false };
+  return { ok: true, buyerEmail: parsed.data.buyerEmail, cardNumber: parsed.data.cardNumber };
+}

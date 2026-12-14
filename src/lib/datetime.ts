@@ -84,3 +84,15 @@ export function daysFromNowAt(days: number, hour: number, minute = 0, now: Date 
   const value = `${target.getUTCFullYear()}-${pad(target.getUTCMonth() + 1)}-${pad(target.getUTCDate())}T${pad(hour)}:${pad(minute)}`;
   return parseLocalDateTime(value)!;
 }
+
+/**
+ * `Date` → ISO 8601 com segundos e o offset do fuso do app (`"2026-12-05T21:00:00-03:00"`),
+ * no formato do exemplo do contrato fixo da API de parceiros.
+ */
+export function formatIsoOffset(date: Date): string {
+  const p = zonedParts(date);
+  const offsetMinutes = Math.round(offsetMs(date) / 60_000);
+  const sign = offsetMinutes < 0 ? "-" : "+";
+  const abs = Math.abs(offsetMinutes);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+}

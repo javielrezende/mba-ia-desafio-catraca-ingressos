@@ -85,6 +85,45 @@ O pagamento é simulado — nenhuma chave é necessária. O resultado depende do
 A recusa libera a vaga. `GATEWAY_DELAY_SCALE` (padrão `1`) multiplica os atrasos e só é reduzido
 em testes automatizados.
 
+## API de parceiros
+
+Base `$API = http://localhost:$APP_PORT/api/partner`. Toda rota exige o header
+`X-Api-Key: catraca-partner-key-dev`; toda resposta é `application/json` com
+`Cache-Control: no-store`.
+
+| Método e caminho | Sucesso | Corpo de sucesso |
+|---|---|---|
+| `GET /events` | 200 | Lista de eventos publicados (data de início crescente), cada um com exatamente `id`, `name`, `startsAt`, `priceCents`, `availableSeats` |
+| `POST /events/{eventId}/purchases` | 202 | `{"ticketId":"tkt_…","code":"K7Q2M9XA","status":"pending"}` (responde sem esperar o gateway) |
+| `GET /tickets/{ticketId}` | 200 | `{"ticketId":…,"code":…,"eventId":…,"status":…,"checkedIn":false}` (ingresso de qualquer canal) |
+
+`startsAt` é ISO 8601 com segundos e o offset do fuso do app: `2027-01-13T21:00:00-03:00`.
+O corpo da compra é `{"buyerEmail":"<e-mail>","cardNumber":"<16 dígitos, sem espaços>"}`; o
+final do cartão decide o gateway simulado (tabela acima). A compra pela API nunca é vinculada a
+uma conta, mesmo com o e-mail de um participante cadastrado.
+
+```bash
+API=http://localhost:3000/api/partner
+KEY="X-Api-Key: catraca-partner-key-dev"
+curl -s -H "$KEY" $API/events
+curl -s -H "$KEY" -H "Content-Type: application/json" \
+  -d '{"buyerEmail":"ana@example.com","cardNumber":"4000000000000001"}' \
+  $API/events/evt_seedapublicado/purchases
+curl -s -H "$KEY" $API/tickets/tkt_seedmeetup1
+```
+
+Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
+
+| Ordem | Status | Corpo | Quando |
+|---|---|---|---|
+| 1 | 401 | `{"error":"unauthorized"}` | Sem `X-Api-Key`, vazio ou chave desconhecida (qualquer rota; antes de tudo) |
+| 2 | 422 | `{"error":"invalid_request"}` | Compra com corpo inválido: JSON mal formado, campo faltando, e-mail mal formado, cartão fora de 16 dígitos |
+| 3 | 404 | `{"error":"event_not_available"}` | Compra para evento inexistente, em rascunho ou cancelado |
+| 4 | 409 | `{"error":"sold_out"}` | Compra para evento publicado sem vaga |
+| — | 404 | `{"error":"ticket_not_found"}` | Consulta de ingresso inexistente |
+| — | 404 | `{"error":"not_found"}` | Caminho desconhecido sob `/api/partner/` |
+| — | 500 | `{"error":"internal_error"}` | Falha inesperada |
+
 ## Área do organizador
 
 | Endereço | O que faz |
@@ -141,4 +180,8 @@ em testes automatizados.
   zero. Uma resposta do gateway que chegue depois não muda mais nada: estornado e cancelado são
   definitivos. "Estornado" é um status do ingresso — não há cobrança real a devolver (gateway
   simulado). O participante vê o status novo ao recarregar "Meus ingressos".
+- **API de parceiros:** a compra pela API usa o mesmo serviço de compra da vitrine (mesma reserva
+  atômica, mesmo gateway simulado); o corpo é validado antes de qualquer leitura do evento, e os
+  erros seguem a precedência chave → corpo → evento → vaga. `startsAt` sai com o offset do fuso do
+  app, como no exemplo do contrato fixo.
 - Demais decisões (check-in) são registradas pelas features que as implementam.

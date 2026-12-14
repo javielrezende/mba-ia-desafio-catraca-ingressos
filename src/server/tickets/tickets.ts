@@ -172,3 +172,28 @@ export async function listStorefrontTicketsForUser(userId: string, db: Db = getD
     .where(and(eq(tickets.channel, "storefront"), eq(tickets.buyerUserId, userId)))
     .orderBy(desc(tickets.purchasedAt), desc(tickets.id));
 }
+
+export type TicketLookup = {
+  id: string;
+  code: string;
+  eventId: string;
+  status: TicketStatus;
+  checkedInAt: Date | null;
+};
+
+/** Um ingresso pelo id, de qualquer canal (consulta da API de parceiros); `null` se não existir. */
+export async function getTicketById(id: string, db: Db = getDb()): Promise<TicketLookup | null> {
+  if (typeof id !== "string" || !id || id.length > 100) return null;
+  const [row] = await db
+    .select({
+      id: tickets.id,
+      code: tickets.code,
+      eventId: tickets.eventId,
+      status: tickets.status,
+      checkedInAt: tickets.checkedInAt,
+    })
+    .from(tickets)
+    .where(eq(tickets.id, id))
+    .limit(1);
+  return row ?? null;
+}

@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { events, tickets, users } from "@/db/schema";
 import { availableSeats } from "@/lib/seats";
 import { cancelEvent, createEvent, publishEvent } from "@/server/events/events";
 import { resolveDuePayments } from "@/server/gateway/worker";
+import { settleCancelledEvents } from "@/server/tickets/cancellation";
 import { purchaseTicket } from "@/server/tickets/tickets";
 import { truncateAll } from "./helpers";
 
@@ -160,5 +161,82 @@ describe("cancelamento e ingressos", () => {
     const k = await event(kept);
     expect(k.status).toBe("published");
     expect(k.reserved).toBe(1);
+  });
+  it("resposta tardia não muda cancelado", async () => {
+    const evt = await newEvent();
+    const now = new Date();
+    const slowApprove = await buy(evt, "4000000000000003", "api", now);
+    const slowDecline = await buy(evt, "4000000000000004", "api", now);
+    expect((await cancelEvent(ORG_A, evt)).ok).toBe(true);
+    const summary = await resolveDuePayments(new Date(now.getTime() + 41_000));
+    expect(summary).toMatchObject({ confirmed: 0, declined: 0 });
+    expect(await status(slowApprove)).toBe("cancelled");
+    expect(await status(slowDecline)).toBe("cancelled");
+    const e = await event(evt);
+    expect(e.reserved).toBe(0);
+    expect(availableSeats(e)).toBe(0);
+  });
+
+  it("resposta tardia não muda estornado", async () => {
+    const evt = await newEvent();
+    const id = await buy(evt, "4000000000000001", "api");
+    await resolveFast();
+    await cancelEvent(ORG_A, evt);
+    await resolveDuePayments(new Date(Date.now() + 60_000));
+    expect(await status(id)).toBe("refunded");
+    expect((await event(evt)).reserved).toBe(0);
+  });
+
+  it("corrida cancelamento × worker", async () => {
+    for (let round = 0; round < 8; round++) {
+      const evt = await newEvent(`Corrida ${round}`, 10);
+      const now = new Date();
+      // Metade aprova, metade recusa nas rodadas ímpares: exercita também a transação da recusa.
+      const ids: string[] = [];
+      for (let i = 0; i < 10; i++) {
+        const card = round % 2 === 1 && i % 2 === 1 ? "4000000000000002" : "4000000000000001";
+        ids.push(await buy(evt, card, "api", now));
+      }
+      const [cancelled] = await Promise.all([
+        cancelEvent(ORG_A, evt),
+        resolveDuePayments(new Date(now.getTime() + 6000)),
+      ]);
+      expect(cancelled.ok).toBe(true);
+      const rows = await getDb().select({ status: tickets.status }).from(tickets).where(inArray(tickets.id, ids));
+      expect(rows).toHaveLength(10);
+      for (const r of rows) {
+        expect(["refunded", "cancelled", "declined"]).toContain(r.status);
+        if (round % 2 === 0) expect(["refunded", "cancelled"]).toContain(r.status);
+      }
+      expect((await event(evt)).reserved).toBe(0);
+    }
+  });
+
+  it("settleCancelledEvents corrige resíduo", async () => {
+    const evt = await newEvent();
+    const pending = await buy(evt, "4000000000000003");
+    const confirmed = await buy(evt, "4000000000000001");
+    await resolveFast();
+    await cancelEvent(ORG_A, evt);
+    // Simula um caminho que deixou resíduo: ingressos de volta a pending/confirmed e reserved > 0.
+    await getDb().update(tickets).set({ status: "pending" }).where(eq(tickets.id, pending));
+    await getDb().update(tickets).set({ status: "confirmed" }).where(eq(tickets.id, confirmed));
+    await getDb().update(events).set({ reserved: 2 }).where(eq(events.id, evt));
+    expect(await settleCancelledEvents()).toEqual({ refunded: 1, cancelled: 1, events: 1 });
+    expect(await status(pending)).toBe("cancelled");
+    expect(await status(confirmed)).toBe("refunded");
+    expect((await event(evt)).reserved).toBe(0);
+    expect(await settleCancelledEvents()).toEqual({ refunded: 0, cancelled: 0, events: 0 });
+  });
+
+  it("settleCancelledEvents ignora evento publicado", async () => {
+    const evt = await newEvent();
+    const pending = await buy(evt, "4000000000000003");
+    const confirmed = await buy(evt, "4000000000000001");
+    await resolveFast();
+    expect(await settleCancelledEvents()).toEqual({ refunded: 0, cancelled: 0, events: 0 });
+    expect(await status(pending)).toBe("pending");
+    expect(await status(confirmed)).toBe("confirmed");
+    expect((await event(evt)).reserved).toBe(2);
   });
 });

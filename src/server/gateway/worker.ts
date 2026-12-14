@@ -1,6 +1,7 @@
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db/client";
 import { events, tickets } from "@/db/schema";
+import { settleCancelledEvents } from "@/server/tickets/cancellation";
 
 export const WORKER_INTERVAL_MS = 200;
 const BATCH_SIZE = 100;
@@ -15,7 +16,7 @@ export type ResolveSummary = { confirmed: number; declined: number; skipped: num
  */
 export async function resolveDuePayments(now: Date = new Date(), db: Db = getDb()): Promise<ResolveSummary> {
   const due = await db
-    .select({ id: tickets.id, outcome: tickets.gatewayOutcome })
+    .select({ id: tickets.id, eventId: tickets.eventId, outcome: tickets.gatewayOutcome })
     .from(tickets)
     .where(and(eq(tickets.status, "pending"), lte(tickets.gatewayDueAt, now)))
     .orderBy(asc(tickets.gatewayDueAt))
@@ -33,6 +34,9 @@ export async function resolveDuePayments(now: Date = new Date(), db: Db = getDb(
       else summary.skipped++;
     } else {
       const declined = await db.transaction(async (tx) => {
+        // Trava o evento antes do ingresso: a mesma ordem de locks do cancelamento (F06), da
+        // compra e do varredor, para a recusa nunca entrar em deadlock com eles.
+        await tx.execute(sql`SELECT 1 FROM events WHERE id = ${item.eventId} FOR UPDATE`);
         const [row] = await tx
           .update(tickets)
           .set({ status: "declined", resolvedAt: sql`now()` })
@@ -58,7 +62,8 @@ const holder = globalThis as unknown as { __catracaPaymentWorker?: WorkerState }
 
 /**
  * Inicia o polling do worker uma única vez por processo (guarda em `globalThis`), sem sobrepor
- * ciclos. Uma falha num ciclo é registrada e o próximo ciclo tenta de novo.
+ * ciclos. Cada ciclo resolve os pagamentos vencidos e depois roda o varredor de eventos
+ * cancelados (F06). Uma falha num ciclo é registrada e o próximo ciclo tenta de novo.
  */
 export function startPaymentWorker(intervalMs: number = WORKER_INTERVAL_MS): void {
   if (holder.__catracaPaymentWorker?.timer) return;
@@ -70,6 +75,11 @@ export function startPaymentWorker(intervalMs: number = WORKER_INTERVAL_MS): voi
     resolveDuePayments()
       .catch((error: unknown) => {
         console.error("[gateway-worker] erro ao resolver pagamentos:", error);
+      })
+      // Varredor da F06 (BR-08): corrige ingresso pendente/confirmado de evento já cancelado.
+      .then(() => settleCancelledEvents())
+      .catch((error: unknown) => {
+        console.error("[gateway-worker] erro no varredor de eventos cancelados:", error);
       })
       .finally(() => {
         state.running = false;

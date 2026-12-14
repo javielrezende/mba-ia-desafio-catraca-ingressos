@@ -165,12 +165,24 @@ Um bloco por ciclo, em ordem cronológica. Cada bloco carrega os dados que a lin
 
 **Pull request:**
 
-- `push e abertura do PR acontecem depois do commit que inclui este journal; resultado e URL no chat report` *(status `success`, fluxo de PR em andamento — Step 7.6)*
+- `push, abertura e merge automático do PR acontecem depois do commit que inclui este journal; resultado e URL no chat report` *(status `success`, fluxo de PR em andamento — Step 7.6)*
 - `PR not opened: <motivo>` *(todos os outros casos)*
 
 **Termination reason (one paragraph):**
 
 `<por que a execução terminou: evaluator clean | apenas itens MANUAL | circuit-breaker disparou | retry budget consumido | conflito de merge não resolvido | motivo do abort>`
+
+---
+
+## Findings
+
+Todo achado da execução, conforme a seção **FINDINGS** do `SKILL.md`: desvios e lacunas declarados pelo implementador, notas do evaluator, soft-fails do fix-runner, fixes de design pendentes, soft-fails de execução e overrides ignorados. O mesmo conteúdo vai no `## Findings` do body do PR/MR. Nenhum achado segura a execução nem o merge.
+
+**<rótulo do grupo>**
+
+- `<achado, com arquivo / rota / item quando houver>`
+
+*(nenhum achado)*
 
 ---
 

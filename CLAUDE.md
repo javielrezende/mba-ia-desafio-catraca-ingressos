@@ -92,12 +92,27 @@ PRD ──> spec.md + plan.md + contract.md ──> planejamento versionado
                                                        │
         ┌──────────────────────────────────────────────┘
         ▼
-  implementação ──> avaliação ⇄ correção ──> PR
+  implementação ──> avaliação ⇄ correção ──> PR ──> merge automático
 ```
 
 O par avaliação ⇄ correção repete até o contrato ser honrado, o retry budget
 acabar ou o circuit-breaker disparar. O veredito é do `evaluator`, nunca do
 implementador.
+
+**Achados não param o pipeline.** Todo achado da execução — desvio do spec, lacuna
+declarada pelo implementador, nota do evaluator, soft-fail, fix de design pendente — fica
+descrito no `## Findings` do PR e do journal da execução (`orchestration-<ts>.md`), e o
+pipeline segue: abre o PR e mergeia. O que segura a entrega é só o contrato não honrado
+(veredito do `evaluator`) ou problema de integração (conflito, check vermelho).
+
+**Merge automático.** Com o veredito `clean` e o PR sem problema de integração, o próprio
+`implement-and-evaluate` mergeia o PR na `main` (Step 7.10: merge commit, sem squash, sem
+`--admin`, sem apagar a branch) e atualiza a `main` local. Se o PR não estiver mergeável,
+ele fica aberto com o motivo no relatório. O override `no merge` desliga o passo.
+
+**Continuar a wave.** Depois do merge de uma feature, siga sem pedir confirmação para a
+próxima feature da mesma wave que já tenha o trio commitado na `main`, sempre partindo da
+`main` atualizada.
 
 **Quando o planejamento precisa estar commitado antes de executar** depende da porta
 de entrada. Nenhuma skill do pipeline commita na branch padrão; neste projeto o
@@ -227,7 +242,7 @@ Outras variáveis de ambiente que o ambiente efêmero precisa sobrescrever:
 
 - **Nunca commitar na `main`.** Toda execução que gera commit acontece numa branch própria,
   criada a partir da `main` atualizada (`git checkout main && git pull` antes), e chega à
-  `main` só por PR mergeado pelo usuário. Antes de qualquer `git commit`, confira
+  `main` só por PR. Antes de qualquer `git commit`, confira
   `git branch --show-current`: se for `main`, crie a branch primeiro. Vale para código,
   documentos de planejamento (PRD, trio, `PLANO.md`), `CLAUDE.md` e `.claude/`.
   - Planejamento e documentação: `docs/<assunto>` (ex.: `docs/prd`, `docs/spec-wave-4`).
@@ -235,7 +250,11 @@ Outras variáveis de ambiente que o ambiente efêmero precisa sobrescrever:
     `implement-and-evaluate` cria essa branch sozinho quando é invocado a partir da `main`,
     antes do primeiro commit, e o `implement-and-evaluate-tmux` cria uma por worktree.
   - Correção avulsa: `fix/<assunto>`.
-  - Não mergear PR por conta própria: abrir o PR e deixar o merge para o usuário.
+  - Merge de PR: o Claude pode mergear na `main` o PR que ele mesmo abriu quando não há
+    problema de integração (PR mergeável, sem conflito, sem check vermelho ou pendente) —
+    com merge commit, nunca com `--admin`, squash ou rebase. Os achados vão descritos no
+    `## Findings` do PR e não impedem o merge. Depois do merge:
+    `git checkout main && git pull`.
 - **Todo trabalho novo parte da `main` atualizada.** Ao começar uma issue, uma wave, uma
   feature, um trio de spec ou qualquer outra frente nova, rode antes
   `git checkout main && git pull` e só então crie a branch (ou as worktrees) a partir dela.

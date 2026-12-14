@@ -50,7 +50,10 @@ Chave de parceiro (header `X-Api-Key`): `catraca-partner-key-dev`.
 
 - **Nunca commitar na `main`.** Todo trabalho parte da `main` atualizada (`git checkout main &&
   git pull`) numa branch própria (`feat/<Fxx-nome>`, `fix/<assunto>`, `docs/<assunto>`) e chega à
-  `main` só por PR, mergeado por uma pessoa.
+  `main` só por PR. O agente que abriu o PR pode mergeá-lo quando não há problema de integração
+  (sem conflito, sem check vermelho ou pendente), com merge commit e nunca com `--admin`.
+- **Achados não param a entrega:** desvios do spec, lacunas, soft-fails e notas do avaliador vão
+  descritos no `## Findings` do PR e do journal da execução; o pipeline segue e mergeia.
 - **Gates verdes:** `npm run gates` precisa passar antes de abrir PR e na `main`.
 - **Relatórios são imutáveis:** `eval-report-*.md`, `design-report-*.md` e `orchestration-*.md`
   nunca são editados à mão; cada execução gera um arquivo novo com timestamp.

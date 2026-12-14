@@ -87,13 +87,19 @@ latest_journal() {
 }
 
 # Valor do **Status:** dentro do bloco ## Final Verdict do journal ($1).
+# Aceita a linha com ou sem marcador de lista ("- **Status:** `success`", que é
+# o formato que o /implement-and-evaluate grava, ou "**Status:** success"),
+# remove as crases e devolve só a primeira palavra. Para no fim do bloco, para
+# não pegar um **Status:** de outra seção.
 final_verdict_status() {
     awk '
         /^## Final Verdict/ { in_fv=1; next }
-        in_fv && /^\*\*Status:\*\*/ {
-            sub(/^\*\*Status:\*\*[[:space:]]*/, "")
+        in_fv && /^## / { exit }
+        in_fv && /^[[:space:]]*([-*][[:space:]]+)?\*\*Status:\*\*/ {
+            sub(/^[[:space:]]*([-*][[:space:]]+)?\*\*Status:\*\*[[:space:]]*/, "")
             gsub(/`/, "")
-            print
+            split($0, w, /[[:space:]]+/)
+            print w[1]
             exit
         }
     ' "$1"

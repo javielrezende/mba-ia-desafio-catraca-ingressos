@@ -175,10 +175,38 @@ Ingressos recusados e cancelados não aparecem em nenhum número e nunca somam n
 | PRD | `docs/PRD.md` |
 | Estado das features | `docs/prd_progress.json` |
 | Spec, plano e contrato por feature | `docs/F<NN>-<nome>/spec.md`, `plan.md`, `contract.md` |
-| Relatórios de avaliação e design | `docs/F<NN>-<nome>/eval-report-<ts>.md`, `design-report-<ts>.md` |
+| Relatórios de avaliação | `docs/F<NN>-<nome>/eval-report-<ts>.md` (o mais recente é o veredito vigente; o caminho dele está no `report_path` do `prd_progress.json`) |
+| Journals de orquestração | `docs/F<NN>-<nome>/orchestration-<ts>.md` (ciclos de implementação, avaliação e correção de cada execução) |
 | Instruções para agentes | `AGENTS.md` (porta de entrada) e `CLAUDE.md` |
 | Código | `src/` (páginas em `src/app`, domínio em `src/server`, banco em `src/db`) |
 | Testes | `tests/unit`, `tests/integration`, `tests/e2e` |
+
+### Pasta de cada feature
+
+Cada pasta tem `spec.md`, `plan.md`, `contract.md`, os relatórios de avaliação e os journals.
+
+| Feature | Wave | Pasta | PR |
+|---|---|---|---|
+| F01 Fundação e contas | 1 | [`docs/F01-fundacao-e-contas/`](docs/F01-fundacao-e-contas/) | [#3](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/3) |
+| F02 Eventos do organizador | 2 | [`docs/F02-eventos-do-organizador/`](docs/F02-eventos-do-organizador/) | [#5](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/5) |
+| F03 Vitrine e compra | 3 | [`docs/F03-vitrine-e-compra/`](docs/F03-vitrine-e-compra/) | [#6](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/6) |
+| F04 API de parceiros | 4 (paralela) | [`docs/F04-api-de-parceiros/`](docs/F04-api-de-parceiros/) | [#8](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/8) |
+| F05 Check-in | 4 (paralela) | [`docs/F05-check-in/`](docs/F05-check-in/) | [#10](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/10) |
+| F06 Efeitos do cancelamento nos ingressos | 4 (paralela) | [`docs/F06-efeitos-do-cancelamento-nos-ingressos/`](docs/F06-efeitos-do-cancelamento-nos-ingressos/) | [#9](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/9) |
+| F07 Painel do evento | 5 | [`docs/F07-painel-do-evento/`](docs/F07-painel-do-evento/) | [#12](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/12) |
+
+### Wave paralela
+
+A wave 4 (F04, F05 e F06) foi implementada ao mesmo tempo, cada feature na sua branch, na sua
+worktree git e na sua janela tmux, pelo `implement-and-evaluate-tmux`. Os três PRs estão mergeados:
+
+- [#8 — F04 API de parceiros](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/8) (`feat/F04-api-de-parceiros`)
+- [#9 — F06 Efeitos do cancelamento nos ingressos](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/9) (`feat/F06-efeitos-do-cancelamento-nos-ingressos`)
+- [#10 — F05 Check-in](https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos/pull/10) (`feat/F05-check-in`)
+
+O primeiro commit de cada um (03:05–03:06 UTC de 14/12/2026) é anterior ao último commit dos
+outros dois. F05 e F06 foram reavaliadas depois de integrar a `main` com o PR que entrou antes,
+e os relatórios mais recentes delas são dessas reavaliações.
 
 ## Decisões
 
@@ -226,4 +254,14 @@ Ingressos recusados e cancelados não aparecem em nenhum número e nunca somam n
   atômica, mesmo gateway simulado); o corpo é validado antes de qualquer leitura do evento, e os
   erros seguem a precedência chave → corpo → evento → vaga. `startsAt` sai com o offset do fuso do
   app, como no exemplo do contrato fixo.
+- **Avaliação isolada do implementador:** cada feature passa pelo pipeline em `.claude/skills/`
+  (`implement-and-evaluate`). O implementador (`implement-feature`) e o corretor (`fix-runner`)
+  nunca dão o veredito. Quem decide é o `evaluator`, que roda em cada ciclo como um subagente
+  novo, com contexto vazio, sem ter participado da implementação nem das correções. Ele lê só o
+  `contract.md`, a documentação e o código, sobe o produto num ambiente próprio
+  (`COMPOSE_PROJECT_NAME` e portas livres alocadas na hora), exercita cada item do contrato pelo
+  navegador, pela API e pelo banco, e grava um `eval-report-<ts>.md` novo com commit avaliado,
+  ferramenta, modelo, contexto do avaliador e veredito por item com evidência. Os relatórios
+  nunca são editados: um veredito novo é sempre um arquivo novo, num commit próprio. Um contrato
+  não honrado volta para o `fix-runner`, e uma nova avaliação limpa é exigida antes do PR.
 - Demais decisões são registradas pelas features que as implementam.

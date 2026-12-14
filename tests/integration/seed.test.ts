@@ -111,4 +111,16 @@ describe("seed", () => {
     const all = await db.select().from(users);
     expect(all.map((u) => u.email).sort()).toEqual(SEED_ACCOUNTS.map((a) => a.email).sort());
   });
+
+  it("seed devolve ingressos de exemplo sem check-in", async () => {
+    const db = getDb();
+    await seed();
+    await db.update(tickets).set({ checkedInAt: new Date() });
+    await seed();
+    const rows = await db.select().from(tickets);
+    for (const t of SEED_TICKETS) {
+      const row = rows.find((r) => r.id === t.id);
+      expect(row!.checkedInAt).toBeNull();
+    }
+  });
 });

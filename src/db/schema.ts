@@ -125,6 +125,8 @@ export const tickets = pgTable(
     gatewayDueAt: timestamp("gateway_due_at", { withTimezone: true }).notNull(),
     purchasedAt: timestamp("purchased_at", { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    /** Momento do check-in (F05); nulo = sem check-in. Gravado só por "Entrada liberada". */
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
   },
   (t) => [
     foreignKey({ name: "tickets_event_id_fkey", columns: [t.eventId], foreignColumns: [events.id] })

@@ -72,13 +72,13 @@
         "F02",
         "F03"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-13T22:17:45Z",
-      "completed_at": null
+      "report_path": "docs/F05-check-in/eval-report-2026-12-14T03-19-06Z.md",
+      "started_at": "2026-12-14T03:03:34Z",
+      "updated_at": "2026-12-14T07:12:18Z",
+      "completed_at": "2026-12-14T07:12:18Z"
     },
     "F06": {
       "name": "Efeitos do cancelamento nos ingressos",

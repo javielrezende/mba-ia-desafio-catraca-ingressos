@@ -373,7 +373,9 @@ tmux new-window -t "$SESSION" -n "$WIN" \
     "$WAVE_ABS/team-driver.sh F03 video-upload $WAVE_ABS \"$TAIL\" $PMODE"
 
 # 2) Divisor vertical — coluna direita = services-tail (painel .1).
-tmux split-window -h -p 50 -t "${SESSION}:${WIN}" \
+#    Use -l 50%, não -p 50: com a sessão destacada (sem cliente anexado), o tmux
+#    3.x recusa o -p com "size missing" e a janela fica sem os painéis laterais.
+tmux split-window -h -l 50% -t "${SESSION}:${WIN}" \
     "$WAVE_ABS/services-tail.sh $WORKTREE_ABS"
 
 # 3) Divisor horizontal DENTRO da coluna direita — embaixo = ports-tail (painel .2).

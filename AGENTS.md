@@ -91,6 +91,45 @@ de pagamento existe nem é lida. O atraso é sorteado na compra e multiplicado p
 A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrumentation.ts` →
 `src/server/gateway/worker.ts`, polling a cada 200 ms).
 
+### API de parceiros (F04)
+
+Base `$API = http://localhost:$APP_PORT/api/partner`. Toda rota exige o header
+`X-Api-Key: catraca-partner-key-dev`; toda resposta é `application/json` com
+`Cache-Control: no-store`.
+
+| Método e caminho | Sucesso | Corpo de sucesso |
+|---|---|---|
+| `GET /events` | 200 | Lista de eventos publicados (data de início crescente), cada um com exatamente `id`, `name`, `startsAt`, `priceCents`, `availableSeats` |
+| `POST /events/{eventId}/purchases` | 202 | `{"ticketId":"tkt_…","code":"K7Q2M9XA","status":"pending"}` (responde sem esperar o gateway) |
+| `GET /tickets/{ticketId}` | 200 | `{"ticketId":…,"code":…,"eventId":…,"status":…,"checkedIn":false}` (ingresso de qualquer canal) |
+
+`startsAt` é ISO 8601 com segundos e o offset do fuso do app: `2027-01-13T21:00:00-03:00`.
+O corpo da compra é `{"buyerEmail":"<e-mail>","cardNumber":"<16 dígitos, sem espaços>"}`; o
+final do cartão decide o gateway simulado (tabela "Gateway simulado"). A compra pela API nunca é vinculada a
+uma conta, mesmo com o e-mail de um participante cadastrado.
+
+```bash
+API=http://localhost:3000/api/partner
+KEY="X-Api-Key: catraca-partner-key-dev"
+curl -s -H "$KEY" $API/events
+curl -s -H "$KEY" -H "Content-Type: application/json" \
+  -d '{"buyerEmail":"ana@example.com","cardNumber":"4000000000000001"}' \
+  $API/events/evt_seedapublicado/purchases
+curl -s -H "$KEY" $API/tickets/tkt_seedmeetup1
+```
+
+Erros (corpo exatamente `{"error":"<código>"}`), na ordem de precedência:
+
+| Ordem | Status | Corpo | Quando |
+|---|---|---|---|
+| 1 | 401 | `{"error":"unauthorized"}` | Sem `X-Api-Key`, vazio ou chave desconhecida (qualquer rota; antes de tudo) |
+| 2 | 422 | `{"error":"invalid_request"}` | Compra com corpo inválido: JSON mal formado, campo faltando, e-mail mal formado, cartão fora de 16 dígitos |
+| 3 | 404 | `{"error":"event_not_available"}` | Compra para evento inexistente, em rascunho ou cancelado |
+| 4 | 409 | `{"error":"sold_out"}` | Compra para evento publicado sem vaga |
+| — | 404 | `{"error":"ticket_not_found"}` | Consulta de ingresso inexistente |
+| — | 404 | `{"error":"not_found"}` | Caminho desconhecido sob `/api/partner/` |
+| — | 500 | `{"error":"internal_error"}` | Falha inesperada |
+
 ## Regras do projeto
 
 - **Nunca commitar na `main`.** Todo trabalho parte da `main` atualizada (`git checkout main &&
@@ -129,6 +168,15 @@ A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrume
   cartão, reserva a vaga com o `UPDATE` condicional atômico (que devolve o preço vigente, gravado
   como valor pago) e insere o ingresso `pending` na mesma transação. `events.reserved` = ingressos
   `pending` + `confirmed`. Vagas disponíveis: `availableSeats` de `src/lib/seats.ts`.
+- **API de parceiros (F04):** rotas em `src/app/api/partner/events/route.ts`,
+  `src/app/api/partner/events/[eventId]/purchases/route.ts` e
+  `src/app/api/partner/tickets/[ticketId]/route.ts`; o catch-all `src/app/api/partner/[...slug]`
+  responde 404 `not_found` para o resto. Casos de uso em `src/server/partner/partner-api.ts`
+  (sem `Request`/`Response`), respostas e códigos de erro em `src/server/partner/http.ts`, corpo
+  da compra em `parsePartnerPurchase` (`src/lib/validation.ts`, cartão estrito `^\d{16}$`),
+  `startsAt` por `formatIsoOffset` (`src/lib/datetime.ts`). A compra chama `purchaseTicket` com
+  `channel: "api"`. A coluna `tickets.checked_in_at` (migration `0003`) é lida como `checkedIn`;
+  quem a grava é a F05.
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código

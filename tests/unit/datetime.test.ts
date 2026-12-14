@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { daysFromNowAt, formatDateTime, parseLocalDateTime, toLocalInputValue } from "@/lib/datetime";
+import { daysFromNowAt, formatDateTime, formatIsoOffset, parseLocalDateTime, toLocalInputValue } from "@/lib/datetime";
 
 describe("datetime", () => {
+  it("formatIsoOffset usa o fuso do app", () => {
+    expect(formatIsoOffset(new Date("2027-01-16T00:00:00.000Z"))).toBe("2027-01-15T21:00:00-03:00");
+    expect(formatIsoOffset(new Date("2026-12-05T13:05:09.500Z"))).toBe("2026-12-05T10:05:09-03:00");
+    expect(formatIsoOffset(parseLocalDateTime("2027-03-01T00:00")!)).toBe("2027-03-01T00:00:00-03:00");
+  });
+
   it("parseLocalDateTime interpreta em America/Sao_Paulo", () => {
     expect(parseLocalDateTime("2027-01-15T20:00")?.toISOString()).toBe("2027-01-15T23:00:00.000Z");
     expect(parseLocalDateTime("2027-07-01T00:30")?.toISOString()).toBe("2027-07-01T03:30:00.000Z");

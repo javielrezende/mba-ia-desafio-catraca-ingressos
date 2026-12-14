@@ -1,6 +1,7 @@
-// Fallback da API de parceiros: rotas ainda não implementadas respondem 404.
-// A autenticação por `X-Api-Key` acontece antes, no `src/proxy.ts`. As rotas específicas
-// da F04 têm precedência sobre este catch-all.
+// Fallback da API de parceiros: qualquer caminho sob `/api/partner/` que não seja uma das três
+// rotas reais da F04 (`events`, `events/[eventId]/purchases`, `tickets/[ticketId]`) responde 404
+// `{"error":"not_found"}`. As rotas reais têm precedência sobre este catch-all. A autenticação por
+// `X-Api-Key` acontece antes, no `src/proxy.ts`, e não muda.
 
 export const dynamic = "force-dynamic";
 

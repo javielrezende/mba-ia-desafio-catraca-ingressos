@@ -98,5 +98,55 @@ export const events = pgTable(
 
 export type Event = typeof events.$inferSelect;
 
+export const TICKET_STATUSES = ["pending", "confirmed", "declined", "cancelled", "refunded"] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+export const TICKET_CHANNELS = ["storefront", "api"] as const;
+export type TicketChannel = (typeof TICKET_CHANNELS)[number];
+
+export const GATEWAY_OUTCOMES = ["approve", "decline"] as const;
+export type GatewayOutcome = (typeof GATEWAY_OUTCOMES)[number];
+
+export const tickets = pgTable(
+  "tickets",
+  {
+    id: text("id").primaryKey(),
+    code: char("code", { length: 8 }).notNull(),
+    eventId: text("event_id").notNull(),
+    channel: text("channel").$type<TicketChannel>().notNull(),
+    /** Conta do comprador; preenchida só nas compras da vitrine (D04). */
+    buyerUserId: text("buyer_user_id"),
+    buyerEmail: varchar("buyer_email", { length: 254 }).notNull(),
+    status: text("status").$type<TicketStatus>().notNull().default("pending"),
+    /** Valor pago: preço vigente no momento da compra (R03). */
+    priceCents: integer("price_cents").notNull(),
+    cardLast4: char("card_last4", { length: 4 }).notNull(),
+    gatewayOutcome: text("gateway_outcome").$type<GatewayOutcome>().notNull(),
+    gatewayDueAt: timestamp("gateway_due_at", { withTimezone: true }).notNull(),
+    purchasedAt: timestamp("purchased_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({ name: "tickets_event_id_fkey", columns: [t.eventId], foreignColumns: [events.id] })
+      .onDelete("restrict"),
+    foreignKey({ name: "tickets_buyer_user_id_fkey", columns: [t.buyerUserId], foreignColumns: [users.id] })
+      .onDelete("restrict"),
+    uniqueIndex("tickets_code_key").on(t.code),
+    index("tickets_event_idx").on(t.eventId, t.status),
+    index("tickets_buyer_idx").on(t.buyerUserId, t.purchasedAt),
+    index("tickets_pending_due_idx").on(t.gatewayDueAt).where(sql`${t.status} = 'pending'`),
+    check("tickets_channel_check", sql`${t.channel} IN ('storefront','api')`),
+    check(
+      "tickets_status_check",
+      sql`${t.status} IN ('pending','confirmed','declined','cancelled','refunded')`,
+    ),
+    check("tickets_buyer_check", sql`(${t.channel} = 'storefront') = (${t.buyerUserId} IS NOT NULL)`),
+    check("tickets_price_check", sql`${t.priceCents} > 0`),
+    check("tickets_outcome_check", sql`${t.gatewayOutcome} IN ('approve','decline')`),
+  ],
+);
+
+export type Ticket = typeof tickets.$inferSelect;
+
 export type User = typeof users.$inferSelect;
 export type PublicUser = Pick<User, "id" | "name" | "email" | "role">;

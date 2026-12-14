@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { events, partnerKeys, users } from "@/db/schema";
-import { SEED_ACCOUNTS, SEED_EVENTS, SEED_PARTNER_KEY, seed } from "@/db/seed";
+import { events, partnerKeys, tickets, users } from "@/db/schema";
+import { SEED_ACCOUNTS, SEED_EVENTS, SEED_PARTNER_KEY, SEED_TICKETS, seed } from "@/db/seed";
 import { formatDateTime } from "@/lib/datetime";
 import { resetDatabase } from "@/db/reset";
 import { sha256Hex } from "@/lib/hash";
@@ -60,6 +60,42 @@ describe("seed", () => {
     expect(byId.get("evt_seedacancelado")!.cancelledAt).not.toBeNull();
     expect(byId.get("evt_seedaocupado")).toMatchObject({ capacity: 3, reserved: 2, status: "published" });
     expect(byId.get("evt_seedbpublicado")).toMatchObject({ name: "Workshop do Bruno", organizerId: orgB!.id });
+  });
+
+  it("seed: reserved igual a ingressos declarados e re-seed restaura", async () => {
+    const db = getDb();
+    await seed(db);
+    const [paula] = await db.select().from(users).where(eq(users.email, "participante@catraca.local"));
+    // Compra extra num evento de exemplo e um ingresso declarado alterado.
+    await db.update(events).set({ capacity: 5, reserved: 3 }).where(eq(events.id, "evt_seedaocupado"));
+    await db.insert(tickets).values({
+      id: "tkt_extraextraextra1",
+      code: "EXTRAAA2",
+      eventId: "evt_seedaocupado",
+      channel: "storefront",
+      buyerUserId: paula!.id,
+      buyerEmail: paula!.email,
+      status: "pending",
+      priceCents: 2000,
+      cardLast4: "0001",
+      gatewayOutcome: "approve",
+      gatewayDueAt: new Date(),
+    });
+    await db.update(tickets).set({ status: "declined" }).where(eq(tickets.id, "tkt_seedmeetup1"));
+    await seed(db);
+
+    const all = await db.select().from(tickets);
+    expect(all.map((t) => t.id).sort()).toEqual(SEED_TICKETS.map((t) => t.id).sort());
+    for (const t of all) {
+      expect(t).toMatchObject({ channel: "api", buyerUserId: null, buyerEmail: "comprador.seed@catraca.local", status: "confirmed" });
+    }
+    expect(all.map((t) => t.code).sort()).toEqual(["SEEDESG4", "SEEDMTA2", "SEEDMTB3"]);
+    const [ocupado] = await db.select().from(events).where(eq(events.id, "evt_seedaocupado"));
+    expect(ocupado).toMatchObject({ capacity: 3, reserved: 2 });
+    const [esgotado] = await db.select().from(events).where(eq(events.id, "evt_seedaesgotado"));
+    expect(esgotado).toMatchObject({ name: "Sessão Esgotada", venue: "Cine Pequeno", capacity: 1, reserved: 1, priceCents: 4000, status: "published" });
+    const [publicado] = await db.select().from(events).where(eq(events.id, "evt_seedapublicado"));
+    expect(publicado!.reserved).toBe(0);
   });
 
   it("db:reset limpa as tabelas e semeia de novo", async () => {

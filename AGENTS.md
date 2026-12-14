@@ -129,6 +129,20 @@ A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrume
   cartão, reserva a vaga com o `UPDATE` condicional atômico (que devolve o preço vigente, gravado
   como valor pago) e insere o ingresso `pending` na mesma transação. `events.reserved` = ingressos
   `pending` + `confirmed`. Vagas disponíveis: `availableSeats` de `src/lib/seats.ts`.
+- **Check-in (F05):** seção "Check-in" da página de gestão (`/organizador/eventos/<id>`, qualquer
+  status do evento), server action `checkInAction` (`src/server/checkin/actions.ts`) e serviço
+  `checkInTicket` (`src/server/checkin/checkin.ts`). O registro é a coluna `tickets.checked_in_at`
+  (nulo = sem check-in; "passou pelo check-in" = `checked_in_at IS NOT NULL`, lido pela F04 e pela
+  F07); o `status` do ingresso nunca muda. "Entrada liberada" é um único `UPDATE ... FROM events`
+  condicional (dono + evento `published` + código do evento + `confirmed` + `checked_in_at IS
+  NULL`); sem linha, uma leitura sem escrita escolhe a recusa na ordem de R10 ("Ingresso inválido
+  para este evento" → "Evento cancelado" → "Ingresso não confirmado" → "Ingresso já utilizado"). As
+  mensagens ficam em `CHECKIN_MESSAGES` (`src/lib/validation.ts`). Código normalizado (`trim` +
+  maiúsculas); vazio → "Informe o código do ingresso.". Não-dono por envio forçado → "Evento não
+  encontrado.". A seed devolve `SEEDMTA2`, `SEEDMTB3` e `SEEDESG4` sem check-in.
+- **Envios de participante sob `/organizador/*`:** a guarda responde 403 direto (texto "Acesso
+  restrito a organizadores.") a qualquer método diferente de GET/HEAD; o "Sair" do cabeçalho é um
+  POST para `/sair` (`src/app/sair/route.ts`), fora do prefixo protegido.
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código
@@ -158,7 +172,8 @@ A recusa libera a vaga. O worker roda no próprio processo do app (`src/instrume
 | Skills, hooks e referências do pipeline | `.claude/skills/`, `.claude/hooks/`, `.claude/references/` |
 | Schema, migrations e seed | `src/db/schema.ts`, `src/db/migrations/`, `src/db/seed.ts` |
 | Guardas de acesso | `src/proxy.ts` |
-| Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão; `?cancelar=1` abre a confirmação) |
+| Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão e check-in; `?cancelar=1` abre a confirmação) |
+| Check-in | `src/server/checkin/checkin.ts` (serviço), `src/server/checkin/actions.ts` (server action), `src/app/organizador/eventos/[id]/check-in-form.tsx` (formulário) |
 | Vitrine e compra | `/` (vitrine), `/eventos/<id>` (página pública e compra; 404 fora de venda), `/meus-ingressos` (ingressos da vitrine do participante; `?compra=<id>` mostra o aviso de compra registrada) |
 | Ingressos, gateway e worker | `src/server/tickets/`, `src/server/storefront/storefront.ts`, `src/server/gateway/`, `src/instrumentation.ts` |
 | Eventos: domínio e server actions | `src/server/events/events.ts`, `src/server/events/actions.ts` |

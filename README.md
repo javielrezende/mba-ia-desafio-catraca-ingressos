@@ -59,9 +59,31 @@ curl -i -H "X-Api-Key: catraca-partner-key-dev" http://localhost:3000/api/partne
 Organizadores só existem pela seed; o cadastro em `/criar-conta` cria sempre um participante.
 
 A seed também cria eventos de exemplo (datas relativas ao dia da subida): da Ana, "Ensaio da Ana"
-(rascunho), "Show da Ana" (publicado), "Festa Suspensa" (cancelado) e "Meetup Lotado" (publicado,
-2 de 3 vagas ocupadas); do Bruno, "Workshop do Bruno" (publicado). A lista completa está no
-`AGENTS.md`.
+(rascunho), "Show da Ana" (publicado), "Festa Suspensa" (cancelado), "Meetup Lotado" (publicado,
+2 de 3 vagas ocupadas) e "Sessão Esgotada" (publicado, 1 de 1 vaga ocupada); do Bruno, "Workshop
+do Bruno" (publicado). As vagas ocupadas correspondem a ingressos vendidos pelo canal de parceiros
+(códigos `SEEDMTA2`, `SEEDMTB3` e `SEEDESG4`). A lista completa está no `AGENTS.md`.
+
+## Vitrine e compra
+
+| Endereço | O que faz |
+|---|---|
+| `/` | Vitrine pública: eventos publicados, do mais próximo ao mais distante, com data, local, preço e vagas; "Comprar ingresso" ou "Ingressos esgotados" |
+| `/eventos/<id>` | Página pública do evento com o formulário de compra (só participante logado; visitante vai para a entrada e volta ao evento) |
+| `/meus-ingressos` | Ingressos comprados pela vitrine, com evento, data, valor pago, status e código; recarregue para ver o status novo |
+
+O pagamento é simulado — nenhuma chave é necessária. O resultado depende do final do cartão:
+
+| Cartão | Resultado |
+|---|---|
+| `4000000000000001` | confirmado em 2–5 s |
+| `4000000000000002` | recusado em 2–5 s |
+| `4000000000000003` | confirmado em 30–40 s |
+| `4000000000000004` | recusado em 30–40 s |
+| qualquer outro final | recusado em 2–5 s |
+
+A recusa libera a vaga. `GATEWAY_DELAY_SCALE` (padrão `1`) multiplica os atrasos e só é reduzido
+em testes automatizados.
 
 ## Área do organizador
 
@@ -106,5 +128,12 @@ A seed também cria eventos de exemplo (datas relativas ao dia da subida): da An
 - **Vagas ocupadas:** contador `reserved` no próprio evento, com garantia do banco
   `reserved <= capacity`. A lotação nunca pode ser editada para menos que as vagas ocupadas; a
   partir da F03, as compras movem esse contador.
-- Demais decisões (lotação sob concorrência, gateway simulado, check-in) são registradas pelas
-  features que as implementam.
+- **Lotação sob concorrência:** a compra reserva a vaga com um único `UPDATE` condicional
+  (`reserved < capacity` no `WHERE`) e cria o ingresso na mesma transação; sem linha atualizada, a
+  resposta é "Ingressos esgotados". Nunca "ler, conferir e gravar".
+- **Gateway simulado:** o resultado e o momento da resposta são sorteados e gravados na compra; um
+  worker no processo do app aplica a resposta quando ela vence, só sobre ingressos ainda
+  `pending`. Só o final do cartão é guardado.
+- **Código do ingresso:** 8 caracteres sem `0`, `O`, `1` e `I`, únicos no banco.
+- Demais decisões (check-in, cancelamento com estorno) são registradas pelas features que as
+  implementam.

@@ -66,7 +66,7 @@ export async function signUpAction(_prev: SignUpState, formData: FormData): Prom
   }
 
   await startSession(userId);
-  redirect("/");
+  redirect(safeNext(field(formData, "next")) ?? "/");
 }
 
 export async function signInAction(_prev: SignInState, formData: FormData): Promise<SignInState> {

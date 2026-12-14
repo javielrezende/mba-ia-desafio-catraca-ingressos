@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
-import { partnerKeys, users } from "@/db/schema";
-import { SEED_ACCOUNTS, SEED_PARTNER_KEY, seed } from "@/db/seed";
+import { events, partnerKeys, users } from "@/db/schema";
+import { SEED_ACCOUNTS, SEED_EVENTS, SEED_PARTNER_KEY, seed } from "@/db/seed";
+import { formatDateTime } from "@/lib/datetime";
 import { resetDatabase } from "@/db/reset";
 import { sha256Hex } from "@/lib/hash";
 import { verifyPassword } from "@/server/auth/password";
@@ -39,6 +40,26 @@ describe("seed", () => {
       expect(row!.role).toBe(account.role);
       expect(await verifyPassword(account.password, row!.passwordHash)).toBe(true);
     }
+  });
+
+  it("seed cria os eventos de exemplo e os devolve ao estado declarado", async () => {
+    const db = getDb();
+    const now = new Date("2026-12-14T01:00:00.000Z");
+    await seed(db, now);
+    await db.update(events).set({ name: "Alterado", status: "cancelled", cancelledAt: new Date() }).where(eq(events.id, "evt_seedapublicado"));
+    await seed(db, now);
+    const all = await db.select().from(events);
+    expect(all).toHaveLength(SEED_EVENTS.length);
+    const [orgA] = await db.select().from(users).where(eq(users.email, "organizador.a@catraca.local"));
+    const [orgB] = await db.select().from(users).where(eq(users.email, "organizador.b@catraca.local"));
+    const byId = new Map(all.map((e) => [e.id, e]));
+    const pub = byId.get("evt_seedapublicado")!;
+    expect(pub).toMatchObject({ name: "Show da Ana", venue: "Bar do Centro", status: "published", capacity: 2, priceCents: 10000, reserved: 0, organizerId: orgA!.id, cancelledAt: null });
+    expect(formatDateTime(pub.startsAt)).toBe("12/01/2027 21:00");
+    expect(byId.get("evt_seedarascunho")).toMatchObject({ status: "draft", publishedAt: null, organizerId: orgA!.id });
+    expect(byId.get("evt_seedacancelado")!.cancelledAt).not.toBeNull();
+    expect(byId.get("evt_seedaocupado")).toMatchObject({ capacity: 3, reserved: 2, status: "published" });
+    expect(byId.get("evt_seedbpublicado")).toMatchObject({ name: "Workshop do Bruno", organizerId: orgB!.id });
   });
 
   it("db:reset limpa as tabelas e semeia de novo", async () => {

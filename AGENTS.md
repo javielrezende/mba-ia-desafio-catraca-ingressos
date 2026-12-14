@@ -20,7 +20,7 @@ roda em container.
 | Lint / typecheck | `npm run lint` · `npm run typecheck` | |
 | Migrations | `npm run db:migrate` | Automático na subida. No host, precisa de `DATABASE_URL`. |
 | Gerar migration | `npm run db:generate` | `drizzle-kit generate` a partir de `src/db/schema.ts`. |
-| Seed | `npm run db:seed` | Idempotente (upsert por e-mail e pelo hash da chave). Automático na subida. |
+| Seed | `npm run db:seed` | Idempotente (upsert das contas por e-mail, da chave pelo hash e dos eventos de exemplo pelo id, que voltam ao estado declarado). Automático na subida. |
 | Resetar o banco | `npm run db:reset` | Trunca as tabelas da aplicação e roda a seed de novo. |
 | Health-check | `GET http://localhost:$APP_PORT/api/health` | 200 `{"status":"ok"}` quando o banco responde. |
 
@@ -45,6 +45,19 @@ Exemplo de ambiente isolado: `COMPOSE_PROJECT_NAME=catraca-f03 APP_PORT=3103 DB_
 | Participante | Paula Participante | `participante@catraca.local` | `catraca-participante` |
 
 Chave de parceiro (header `X-Api-Key`): `catraca-partner-key-dev`.
+
+### Eventos da seed
+
+Datas relativas ao momento da seed (fuso `America/Sao_Paulo`). Ids fixos; rodar a seed de novo
+devolve cada evento ao estado abaixo. Definidos em `SEED_EVENTS` (`src/db/seed.ts`).
+
+| Handle | Id | Dono | Nome | Local | Início | Lotação | Ocupadas | Preço | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| `evt-a-rascunho` | `evt_seedarascunho` | A | Ensaio da Ana | Teatro Municipal | +30 dias, 20:00 | 2 | 0 | R$ 100,00 | Rascunho |
+| `evt-a-publicado` | `evt_seedapublicado` | A | Show da Ana | Bar do Centro | +30 dias, 21:00 | 2 | 0 | R$ 100,00 | Publicado |
+| `evt-a-cancelado` | `evt_seedacancelado` | A | Festa Suspensa | Clube da Esquina | +45 dias, 22:00 | 5 | 0 | R$ 30,00 | Cancelado |
+| `evt-a-ocupado` | `evt_seedaocupado` | A | Meetup Lotado | Coworking Central | +20 dias, 19:00 | 3 | 2 | R$ 20,00 | Publicado |
+| `evt-b-publicado` | `evt_seedbpublicado` | B | Workshop do Bruno | Sala Dois | +40 dias, 10:00 | 10 | 0 | R$ 50,00 | Publicado |
 
 ## Regras do projeto
 
@@ -72,6 +85,12 @@ Chave de parceiro (header `X-Api-Key`): `catraca-partner-key-dev`.
   participante → 403) e `/api/partner/*` (`X-Api-Key`, 401 `{"error":"unauthorized"}`). Rotas novas
   nesses prefixos herdam a proteção; páginas e server actions da área também chamam
   `requireOrganizer()`.
+- **Eventos (F02):** tabela `events` com o ciclo `draft` → `published` → `cancelled` (terminal).
+  Evento à venda = `status = 'published'`. O contador `events.reserved` (vagas ocupadas, padrão 0,
+  `CHECK reserved <= capacity`) passa a ser movido pela F03; vagas disponíveis = `capacity -
+  reserved`. Toda leitura e escrita da área de organizador é escopada pelo dono
+  (`src/server/events/events.ts`); não-dono e id inexistente recebem 404 "Evento não encontrado.".
+  Editar, publicar e cancelar são `UPDATE`s condicionais únicos (dono + estado no `WHERE`).
 - **Portas por variável:** nenhum serviço tem porta cravada; use `APP_PORT` e `DB_PORT`.
 
 ## Convenções de código
@@ -101,5 +120,8 @@ Chave de parceiro (header `X-Api-Key`): `catraca-partner-key-dev`.
 | Skills, hooks e referências do pipeline | `.claude/skills/`, `.claude/hooks/`, `.claude/references/` |
 | Schema, migrations e seed | `src/db/schema.ts`, `src/db/migrations/`, `src/db/seed.ts` |
 | Guardas de acesso | `src/proxy.ts` |
+| Área de organizador | `/organizador` (lista), `/organizador/eventos/novo` (criar), `/organizador/eventos/<id>` (gestão; `?cancelar=1` abre a confirmação) |
+| Eventos: domínio e server actions | `src/server/events/events.ts`, `src/server/events/actions.ts` |
+| Dinheiro e data (pt-BR) | `src/lib/money.ts` (`formatBRL`, `parseBRLToCents`), `src/lib/datetime.ts` (`formatDateTime`, `parseLocalDateTime`) |
 | Testes | `tests/unit/`, `tests/integration/`, `tests/e2e/`; fixtures em `tests/fixtures/` |
 | Ambiente | `docker-compose.yml`, `Dockerfile`, `scripts/docker-entrypoint.sh`, `.env.example` |

@@ -58,6 +58,19 @@ curl -i -H "X-Api-Key: catraca-partner-key-dev" http://localhost:3000/api/partne
 
 Organizadores só existem pela seed; o cadastro em `/criar-conta` cria sempre um participante.
 
+A seed também cria eventos de exemplo (datas relativas ao dia da subida): da Ana, "Ensaio da Ana"
+(rascunho), "Show da Ana" (publicado), "Festa Suspensa" (cancelado) e "Meetup Lotado" (publicado,
+2 de 3 vagas ocupadas); do Bruno, "Workshop do Bruno" (publicado). A lista completa está no
+`AGENTS.md`.
+
+## Área do organizador
+
+| Endereço | O que faz |
+|---|---|
+| `/organizador` | Lista dos próprios eventos (nome, data, status) e o botão "Novo evento" |
+| `/organizador/eventos/novo` | Criação; todo evento nasce como rascunho |
+| `/organizador/eventos/<id>` | Gestão: resumo, edição, publicar (rascunho) e cancelar com confirmação (publicado) |
+
 ## Mapa dos artefatos
 
 | Artefato | Caminho |
@@ -83,6 +96,15 @@ Organizadores só existem pela seed; o cadastro em `/criar-conta` cria sempre um
   guarda só o hash do token) e senhas com bcrypt. Sair apaga a sessão de fato.
 - **Proteção de acesso:** guardas centralizadas no `src/proxy.ts` — a área de organizador redireciona
   visitantes para a entrada e responde 403 a participantes; a API de parceiros exige `X-Api-Key`.
-- **Fuso:** `America/Sao_Paulo`.
+- **Fuso:** `America/Sao_Paulo`. Datas exibidas como `15/01/2027 20:00`; preços como `R$ 100,00`
+  (preço guardado em centavos).
+- **Eventos:** rascunho → publicado → cancelado, sem volta. Só eventos publicados estão à venda. A
+  página de gestão só abre para o dono; outro organizador recebe "Evento não encontrado." (404),
+  sem saber se o evento existe. Editar, publicar e cancelar são atualizações condicionais únicas no
+  banco (dono e estado no `WHERE`), então uma aba antiga ou um envio forçado não altera um evento
+  cancelado ou de outro organizador.
+- **Vagas ocupadas:** contador `reserved` no próprio evento, com garantia do banco
+  `reserved <= capacity`. A lotação nunca pode ser editada para menos que as vagas ocupadas; a
+  partir da F03, as compras movem esse contador.
 - Demais decisões (lotação sob concorrência, gateway simulado, check-in) são registradas pelas
   features que as implementam.

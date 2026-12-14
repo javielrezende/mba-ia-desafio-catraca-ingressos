@@ -26,3 +26,43 @@ export async function signOut(page: Page) {
 export function uniqueEmail(prefix: string) {
   return `${prefix}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
 }
+
+/** Valor de `datetime-local` daqui a `days` dias às `hour`:00 (relógio local do navegador de teste). */
+export function futureLocalDateTime(days: number, hour = 20): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(hour)}:00`;
+}
+
+/** `"2027-01-15T20:00"` → `"15/01/2027 20:00"`. */
+export function displayDateTime(local: string): string {
+  const [date, time] = local.split("T");
+  const [y, m, d] = date!.split("-");
+  return `${d}/${m}/${y} ${time}`;
+}
+
+export type EventData = {
+  name: string;
+  startsAt?: string;
+  venue?: string;
+  capacity?: string;
+  price?: string;
+};
+
+/** Cria um evento pela interface (organizador já logado) e espera a página de gestão. */
+export async function createEvent(page: Page, data: EventData) {
+  await page.goto("/organizador/eventos/novo");
+  await page.getByLabel("Nome").fill(data.name);
+  await page.getByLabel("Data e hora de início").fill(data.startsAt ?? futureLocalDateTime(30));
+  await page.getByLabel("Local").fill(data.venue ?? "Bar Teste");
+  await page.getByLabel("Lotação").fill(data.capacity ?? "2");
+  await page.getByLabel("Preço (R$)").fill(data.price ?? "100,00");
+  await page.getByRole("button", { name: "Criar evento" }).click();
+  await expect(page).toHaveURL(/\/organizador\/eventos\/evt_[a-z2-7]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: data.name })).toBeVisible();
+}
+
+export function unique(name: string) {
+  return `${name} ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+}

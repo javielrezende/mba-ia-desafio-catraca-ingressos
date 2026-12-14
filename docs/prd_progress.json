@@ -23,13 +23,13 @@
       "dependencies": [
         "F01"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-13T22:17:45Z",
-      "completed_at": null
+      "report_path": "docs/F02-eventos-do-organizador/eval-report-2026-12-14T01-21-14Z.md",
+      "started_at": "2026-12-14T01:10:21Z",
+      "updated_at": "2026-12-14T01:28:16Z",
+      "completed_at": "2026-12-14T01:28:16Z"
     },
     "F03": {
       "name": "Vitrine e compra",

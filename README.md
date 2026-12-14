@@ -199,8 +199,14 @@ ingressos de exemplo sem check-in a cada execução.
   entrar. Recusas não gravam nada; uma leitura posterior escolhe a mensagem na ordem acima.
 - **Sair:** o botão "Sair" do cabeçalho envia um POST para `/sair`, fora da área protegida; a guarda
   da área de organizador responde 403 a qualquer envio de participante.
+- **Cancelamento do evento e ingressos:** ao confirmar o cancelamento, na mesma operação, todo
+  ingresso confirmado passa a "estornado" e todo pendente passa a "cancelado", de qualquer canal de
+  venda (vitrine ou parceiros); ingressos recusados continuam "recusados" e as vagas ocupadas vão a
+  zero. Uma resposta do gateway que chegue depois não muda mais nada: estornado e cancelado são
+  definitivos. "Estornado" é um status do ingresso — não há cobrança real a devolver (gateway
+  simulado). O participante vê o status novo ao recarregar "Meus ingressos".
 - **API de parceiros:** a compra pela API usa o mesmo serviço de compra da vitrine (mesma reserva
   atômica, mesmo gateway simulado); o corpo é validado antes de qualquer leitura do evento, e os
   erros seguem a precedência chave → corpo → evento → vaga. `startsAt` sai com o offset do fuso do
   app, como no exemplo do contrato fixo.
-- Demais decisões (cancelamento com estorno) são registradas pelas features que as implementam.
+- Demais decisões são registradas pelas features que as implementam.

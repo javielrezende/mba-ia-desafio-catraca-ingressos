@@ -125,7 +125,7 @@ export const tickets = pgTable(
     gatewayDueAt: timestamp("gateway_due_at", { withTimezone: true }).notNull(),
     purchasedAt: timestamp("purchased_at", { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
-    /** Momento do check-in (F05); nulo = sem check-in. Gravado só por "Entrada liberada". */
+    /** Momento do check-in ("Entrada liberada", F05); nulo = sem check-in. Gravado só pela F05; lido pela F04 como `checkedIn`. */
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
   },
   (t) => [

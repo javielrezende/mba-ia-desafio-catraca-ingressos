@@ -141,3 +141,25 @@ export async function waitTicketStatus(page: Page, eventName: string, text: stri
     }, { timeout, intervals: [500] })
     .toContain(text);
 }
+
+/** Requisição à API de parceiros com a chave da seed; devolve status e corpo (texto e JSON). */
+export async function partnerRequest(
+  request: import("@playwright/test").APIRequestContext,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; text: string; json: unknown }> {
+  const response = await request.fetch(`/api/partner${path}`, {
+    method,
+    headers: { "X-Api-Key": SEED.partnerKey, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    data: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+  });
+  const text = await response.text();
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { status: response.status(), text, json };
+}

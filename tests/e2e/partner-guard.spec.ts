@@ -27,6 +27,7 @@ test("e2e: guarda de parceiro", async ({ request }) => {
     }
   }
 
+  // Com a chave da seed, as três rotas reais respondem (nenhuma 401 nem o fallback `not_found`).
   for (const call of calls) {
     const response = await request.fetch(call.path, {
       method: call.method,
@@ -34,6 +35,12 @@ test("e2e: guarda de parceiro", async ({ request }) => {
       data: "data" in call ? call.data : undefined,
     });
     expect(response.status()).not.toBe(401);
-    expect(await response.text()).toBe('{"error":"not_found"}');
+    expect(response.headers()["content-type"]).toMatch(/^application\/json/);
+    expect(await response.text()).not.toBe('{"error":"not_found"}');
   }
+
+  // Caminho desconhecido continua no catch-all.
+  const unknown = await request.get("/api/partner/desconhecido", { headers: { "X-Api-Key": SEED.partnerKey } });
+  expect(unknown.status()).toBe(404);
+  expect(await unknown.text()).toBe('{"error":"not_found"}');
 });

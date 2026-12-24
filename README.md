@@ -8,7 +8,7 @@ PostgreSQL, tudo em Docker.
 Pré-requisitos no host: **Docker Engine com Compose v2, Git e Node.js 24 LTS**. Nada mais.
 
 ```bash
-git clone git@github.com:javielrezende/mba-ia-desafio-catraca-ingressos.git catraca
+git clone https://github.com/javielrezende/mba-ia-desafio-catraca-ingressos.git catraca
 cd catraca
 npm run up      # sobe Postgres + app, aplica migrations e seed; termina quando está saudável
 ```
@@ -214,7 +214,22 @@ e os relatórios mais recentes delas são dessas reavaliações.
 - **Stack:** TypeScript strict, Next.js 16 (App Router) como monolito — telas server-rendered e
   route handlers da API de parceiros no mesmo app; PostgreSQL 16 + Drizzle ORM com migrations
   versionadas; Vitest (unidade e integração contra Postgres efêmero via Testcontainers) e
-  Playwright (E2E).
+  Playwright (E2E). Por quê:
+  - **Um monolito Next.js** atende os três públicos (vitrine, área do organizador e API de
+    parceiros) num só processo e numa só imagem. A subida fica em um comando, e a compra da
+    vitrine e a da API usam o mesmo serviço, então contam igual para lotação, painel, check-in e
+    cancelamento.
+  - **PostgreSQL** garante a R07 no próprio banco: um `UPDATE` condicional atômico com a
+    restrição `reserved <= capacity` impede vender acima da lotação sob compras simultâneas, sem
+    lock explícito nem fila.
+  - **O worker do gateway no processo do app** (iniciado pelo `instrumentation.ts`) resolve as
+    respostas assíncronas lendo a fila no banco, sem serviço extra para subir ou derrubar.
+  - **Drizzle com migrations versionadas**, aplicadas na subida, deixa o esquema reproduzível a
+    partir de um clone limpo.
+  - **TypeScript strict de ponta a ponta** (telas, API, domínio e testes) dá uma linguagem só e
+    pega erros no `typecheck` dos gates, antes da avaliação.
+  - **Vitest com Testcontainers e Playwright**: os gates rodam com um Postgres descartável, sem
+    banco pré-configurado, e o E2E roda na imagem oficial do Playwright, sem Chromium no host.
 - **Ambiente:** Docker Compose com dois serviços (`db`, `app`); o container do app aplica as
   migrations e a seed antes de iniciar, e o `--wait` só libera quando os health-checks passam.
 - **Contas e sessão:** sessão própria no banco (cookie `catraca_session`, HttpOnly, 7 dias; o banco
